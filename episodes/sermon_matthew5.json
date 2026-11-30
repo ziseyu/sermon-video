@@ -1,0 +1,48 @@
+{
+  "scenes": [
+    {
+      "kind": "title",
+      "title": "虚心的人有福了",
+      "subtitle": "马太福音 5:1-12",
+      "durationInFrames": 90,
+      "background": {
+        "kind": "video",
+        "src": "assets/pixabay/1080/clouds_sky__169951.mp4",
+        "query": "clouds sky"
+      }
+    },
+    {
+      "kind": "verse",
+      "reference": "马太福音 5:3",
+      "text": "虚心的人有福了！\n因为天国是他们的。",
+      "durationInFrames": 180,
+      "background": {
+        "kind": "video",
+        "src": "assets/pixabay/1080/sunlight_rays__18390.mp4",
+        "query": "sunlight rays"
+      }
+    },
+    {
+      "kind": "verse",
+      "reference": "马太福音 5:5",
+      "text": "温柔的人有福了！\n因为他们必承受地土。",
+      "durationInFrames": 180,
+      "background": {
+        "kind": "video",
+        "src": "assets/pixabay/1080/clouds_sky__31180.mp4",
+        "query": "clouds sky"
+      }
+    },
+    {
+      "kind": "verse",
+      "reference": "马太福音 5:6",
+      "text": "饥渴慕义的人有福了！\n因为他们必得饱足。",
+      "durationInFrames": 180,
+      "background": {
+        "kind": "video",
+        "src": "assets/pixabay/1080/candle_flame__4929.mp4",
+        "query": "candle flame"
+      }
+    }
+  ]
+}

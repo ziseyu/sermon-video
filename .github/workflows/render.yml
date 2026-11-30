@@ -1,0 +1,64 @@
+name: render
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "episodes/ 下的文件名（不含 .json）"
+        required: true
+        default: "sermon_matthew5"
+      concurrency:
+        description: "渲染并发数"
+        required: false
+        default: "4"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 系统依赖（中文字体 / Chromium 运行库 / ffmpeg）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg \
+            libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+            libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2
+
+      - name: 下载素材
+        env:
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+        run: |
+          python3 tools/fetch_pixabay.py --episode "episodes/${{ inputs.episode }}.json" -n 2
+          python3 tools/normalize_clips.py
+
+      - name: 解析素材路径
+        run: python3 tools/resolve_assets.py "episodes/${{ inputs.episode }}.json"
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 准备浏览器
+        run: npx remotion browser ensure
+
+      - name: 渲染
+        run: |
+          npx remotion render SermonVideo "out/${{ inputs.episode }}.mp4" \
+            --props="out/resolved/${{ inputs.episode }}.json" \
+            --concurrency=${{ inputs.concurrency }} \
+            --timeout=120000
+
+      - name: 上传成片
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.episode }}
+          path: out/*.mp4
+          retention-days: 14

@@ -1,0 +1,15 @@
+node_modules/
+out/
+*.log
+
+# 密钥：绝对不能提交
+tools/pixabay_key.txt
+
+# 字体：宋体是微软/中易字体，公开仓库不能再分发
+# Linux 上用 apt 装的 fonts-noto-cjk 代替
+public/fonts/*.ttc
+public/fonts/*.ttf
+
+# 素材：Pixabay 许可允许用，但不允许原样再分发，
+# 所以不进仓库，由 CI 每次现拉
+public/assets/pixabay/**

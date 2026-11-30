@@ -1,0 +1,124 @@
+# sermon-video
+
+圣经讲道视频生成（Remotion 模板工程）。横屏 1920×1080 / 30fps。
+
+## 现状
+
+- [x] `VerseSlide` 单页经文模板
+- [x] `SermonVideo` 多场景成片（标题页 + 经文页，交叉淡入转场）
+- [x] 三种背景：程序化 CSS / 视频素材 / 图片（Ken Burns）
+- [x] Pixabay 下载器（待填 key）
+- [ ] 配音（用户已有代码，待接入）
+- [ ] Kaggle FLUX/SDXL 补图
+- [ ] 竖屏 9:16
+
+## 快速开始
+
+```bash
+npm run dev        # 可视化编辑器，实时调样式
+```
+
+```bash
+# 渲染多场景成片（demo）
+npx remotion render SermonVideo out/sermon_demo.mp4 --concurrency=2
+
+# 用外部 JSON 渲染
+npx remotion render SermonVideo out/mine.mp4 --props=episodes/demo_sermon.json --concurrency=2
+
+# 单页经文
+npx remotion render VerseSlide out/verse.mp4
+
+# 只渲静帧看效果（快几十倍）
+npx remotion still SermonVideo out/check.png --frame=360
+```
+
+## 内容 JSON
+
+```json
+{
+  "scenes": [
+    {
+      "kind": "title",
+      "title": "虚心的人有福了",
+      "subtitle": "马太福音 5:1-12",
+      "durationInFrames": 90,
+      "background": { "kind": "ambient" }
+    },
+    {
+      "kind": "verse",
+      "reference": "马太福音 5:3",
+      "text": "虚心的人有福了！\n因为天国是他们的。",
+      "durationInFrames": 180,
+      "background": {
+        "kind": "video",
+        "src": "assets/pixabay/clouds_sky__123456.mp4",
+        "query": "clouds sky"
+      }
+    }
+  ]
+}
+```
+
+- `durationInFrames`：30 帧 = 1 秒
+- 总时长 = 所有场景之和 −(场景数−1)×14（转场重叠）
+- `background.src` 相对于 `public/`，程序会自动 `staticFile()`
+- `background.query` 只是给下载器读的关键词，渲染时忽略
+
+## 素材下载
+
+```bash
+# 把 key 写进 tools/pixabay_key.txt（一行，纯 key）
+python tools/fetch_pixabay.py "clouds sky" "sunlight rays" -n 3
+
+# 或直接从 episode JSON 里读 background.query
+python tools/fetch_pixabay.py --episode episodes/demo_sermon.json -n 3
+
+# 走代理
+python tools/fetch_pixabay.py "candle flame" --proxy http://127.0.0.1:10809
+```
+
+中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
+
+下载完**必须规整**（Pixabay 常给 4K，直接渲染又慢又容易 OOM）：
+
+```bash
+python tools/normalize_clips.py
+```
+
+统一转成 1920×1080 / 30fps / 无音轨 / faststart，输出到 `public/assets/pixabay/1080/`，
+episode JSON 里引用这个子目录。
+
+## 目录
+
+```
+src/
+  fonts.ts                 中文字体（@font-face + staticFile）
+  theme.ts                 配色 / 字体栈
+  types.ts                 Scene / Background 类型
+  components/
+    AmbientBackground.tsx  纯 CSS 程序化背景
+    SceneBackground.tsx    视频 / 图片 / 程序化 三选一 + 压暗遮罩
+    VerseContent.tsx       经文排版与入场动画
+  compositions/
+    VerseSlide.tsx         单页经文
+    VerseScene.tsx         经文场景（供时间轴复用）
+    TitleScene.tsx         标题页
+    SermonVideo.tsx        TransitionSeries 多场景
+    TestBackground.tsx     开发用假素材
+episodes/                  每期内容 JSON
+public/
+  fonts/                   宋体 / 微软雅黑
+  assets/pixabay/          下载的素材
+  assets/backgrounds/      其他背景
+tools/                     Pixabay 下载器 + 关键词表
+out/                       渲染产物
+```
+
+## 已知坑
+
+| 坑 | 说明 / 对策 |
+|---|---|
+| **OffthreadVideo 崩溃** | 它走独立合成器抽帧，本机内存紧张时 `compositor exited with code 3`。背景播放改用 `Video`（原生解码）即可 |
+| **并发别开高** | 本机 Chrome 常驻占 5~6G，Remotion 多开标签页会 `ERR_BLOB_OUT_OF_MEMORY`。用 `--concurrency=2`，不够再降到 1 |
+| **中文字体** | 必须 `@font-face` 显式加载；`.ttc` 用 `format('truetype')`。`@remotion/fonts` 的 `loadFont` 不认 ttc |
+| **别在 C 盘渲** | 中间帧撑爆磁盘 |
