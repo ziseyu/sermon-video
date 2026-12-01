@@ -40,9 +40,11 @@
 
 ### 已知没做的
 
-- **AI 图在 GitHub Actions 上用不了**：`kaggle_out*/` 和 pixabay 素材都 gitignore 了，
-  CI 每次自己现下 pixabay；但 AI 图只能本地产。要云端也能用 AI 图，得让 workflow
-  先跑一次 Kaggle 或把图提交进仓库（`public/assets/ai/` 目前**没有**被忽略，8 张约 8MB）。
+- **AI 图在 GitHub Actions 上用不了**：`kaggle_out*/`、`public/assets/pixabay/**`、
+  `public/assets/ai/**` 全都 gitignore 了（CI 自己现下 pixabay；AI 图只能本地产）。
+  要云端也能用 AI 图，得让 workflow 先跑一次 Kaggle，或者单独把这批图提交进仓库。
+  ⚠ 8 张 AI 图约 8.7MB，直接塞进 commit 会让 `git push` 在这台机器的梯子上
+  反复 `Connection was reset`，推不上去——所以**不要**顺手 `git add` 它们。
 - 竖屏 9:16 没做。
 - 12.5s 处那条竖线伪影还没查。
 - 配音按用户要求**搁置**，别自作主张接。
