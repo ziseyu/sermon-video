@@ -84,9 +84,14 @@ def _prepare(cmd: list[str]) -> list[str]:
     return cmd
 
 
+def _redact(text: str) -> str:
+    """命令回显里不能出现 token。"""
+    return re.sub(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "***", text)
+
+
 def run(cmd: list[str], *, proxy: bool = True, check: bool = True) -> subprocess.CompletedProcess:
     cmd = _prepare(cmd)
-    print("  $ " + " ".join(cmd), flush=True)
+    print("  $ " + _redact(" ".join(cmd)), flush=True)
     proc = subprocess.run(cmd, cwd=ROOT, env=build_env(proxy), text=True)
     if check and proc.returncode != 0:
         die(f"命令失败（exit {proc.returncode}）：{' '.join(cmd)}")
@@ -326,6 +331,26 @@ def _render_github(ep: Path, name: str, args: argparse.Namespace) -> None:
     print(f"\n[OK] {OUT / (name + '.mp4')}")
 
 
+def cmd_preview(args: argparse.Namespace) -> None:
+    """本地渲一张静帧，给界面做即时预览。"""
+    ep = episode_path(args.episode)
+    name = ep.stem
+    resolved = OUT / "resolved" / ep.name
+    run([sys.executable, "tools/resolve_assets.py", str(ep), "--renderer", "video"])
+    OUT.mkdir(exist_ok=True)
+    png = OUT / f"preview_{name}.png"
+    run(
+        [
+            which("npx"), "remotion", "still", "SermonVideo", str(png),
+            f"--frame={args.frame}",
+            f"--props={resolved}",
+            "--timeout=120000",
+        ],
+        proxy=False,
+    )
+    print(f"[OK] {png}")
+
+
 def cmd_all(args: argparse.Namespace) -> None:
     cmd_fetch(args)
     print()
@@ -399,6 +424,11 @@ def main() -> None:
     p.add_argument("--concurrency", type=int, default=0)
     p.add_argument("--yes", action="store_true")
     p.set_defaults(func=cmd_all)
+
+    p = sub.add_parser("preview", help="本地渲染一张静帧（界面预览用）")
+    p.add_argument("episode")
+    p.add_argument("--frame", type=int, default=120)
+    p.set_defaults(func=cmd_preview)
 
     p = sub.add_parser("status", help="查看任务状态")
     p.set_defaults(func=cmd_status)

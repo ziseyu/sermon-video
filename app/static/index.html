@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sermon-studio · 讲道视频工作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>讲道视频工作台</h1>
+    <span class="spacer"></span>
+    <span id="job-pill" class="pill">空闲</span>
+  </header>
+
+  <aside>
+    <div class="aside-head">
+      <span>期数</span>
+      <button class="ghost" id="btn-new">+ 新建</button>
+    </div>
+    <div id="episode-list"></div>
+  </aside>
+
+  <main>
+    <section class="editor" id="editor">
+      <div class="empty">← 左边选一期，或点「新建」</div>
+    </section>
+
+    <section class="log-panel">
+      <div class="log-head">
+        <span>运行日志</span>
+        <span class="spacer"></span>
+        <button class="ghost" id="btn-clear-log">清空</button>
+      </div>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
