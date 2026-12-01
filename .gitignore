@@ -19,3 +19,6 @@ gh_token.txt
 
 # Kaggle 下载产物
 kaggle_out*/
+
+__pycache__/
+*.pyc
