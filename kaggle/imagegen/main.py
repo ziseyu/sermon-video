@@ -72,8 +72,16 @@ def load_prompts() -> list[str]:
 
 
 def main() -> None:
-    print("安装依赖 …", flush=True)
-    pip_install("diffusers>=0.31", "transformers>=4.44", "accelerate", "safetensors")
+    # Kaggle 的 Python 3.13 上，钉旧版 transformers 会让 tokenizers 走源码编译而失败。
+    # 所以：能 import 就直接用，缺了才装。
+    try:
+        import accelerate  # noqa: F401
+        import diffusers  # noqa: F401
+        import transformers  # noqa: F401
+        print(f"依赖已就绪：diffusers={diffusers.__version__}", flush=True)
+    except ImportError:
+        print("缺少依赖，安装中 …", flush=True)
+        pip_install("diffusers", "transformers", "accelerate", "safetensors")
 
     import torch
     from diffusers import StableDiffusionXLPipeline
@@ -83,15 +91,22 @@ def main() -> None:
     dtype = torch.float16 if device == "cuda" else torch.float32
     print(f"device={device} gpus={torch.cuda.device_count()}", flush=True)
 
-    kw = dict(torch_dtype=dtype, use_safetensors=True, add_watermarker=False)
+    kw = dict(torch_dtype=dtype, use_safetensors=True)
     try:
         pipe = StableDiffusionXLPipeline.from_pretrained(MODEL, variant="fp16", **kw)
     except Exception as e:  # noqa: BLE001 部分仓库没有 fp16 变体
         print(f"fp16 变体不可用（{e}），改用默认权重")
         pipe = StableDiffusionXLPipeline.from_pretrained(MODEL, **kw)
 
-    pipe.enable_vae_slicing()
-    if device == "cuda" and torch.cuda.get_device_properties(0).total_memory < 12e9:
+    # 这些是可选优化，不同 diffusers 版本方法名/可用性不一，别让它们把任务搞挂
+    if hasattr(pipe, "enable_vae_slicing"):
+        pipe.enable_vae_slicing()
+
+    if (
+        device == "cuda"
+        and torch.cuda.get_device_properties(0).total_memory < 12e9
+        and hasattr(pipe, "enable_model_cpu_offload")
+    ):
         # 小显存卡走 CPU offload（此时不能再 .to("cuda")）
         pipe.enable_model_cpu_offload()
     else:

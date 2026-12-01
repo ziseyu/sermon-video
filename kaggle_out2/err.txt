@@ -1,0 +1,45 @@
+  error: subprocess-exited-with-error
+  
+  �� Building wheel for tokenizers (pyproject.toml) did not run successfully.
+  �� exit code: 1
+  �t��> No available output.
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  ERROR: Failed building wheel for tokenizers
+error: failed-wheel-build-for-install
+
+�� Failed to build installable wheels for some pyproject.toml based projects
+�t��> tokenizers
+Traceback (most recent call last):
+  File "/kaggle/src/script.py", line 146, in <module>
+    main()
+    ~~~~^^
+  File "/kaggle/src/script.py", line 77, in main
+    pip_install(
+    ~~~~~~~~~~~^
+        "diffusers==0.31.0",
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        "safetensors",
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/kaggle/src/script.py", line 46, in pip_install
+    subprocess.run(
+    ~~~~~~~~~~~~~~^
+        [sys.executable, "-m", "pip", "install", "-q", "--no-warn-script-location", *pkgs],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        check=True,
+        ^^^^^^^^^^^
+    )
+    ^
+  File "/usr/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/usr/bin/python3', '-m', 'pip', 'install', '-q', '--no-warn-script-location', 'diffusers==0.31.0', 'transformers==4.44.2', 'accelerate==0.34.2', 'safetensors']' returned non-zero exit status 1.
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 294258 bytes to __results__.html

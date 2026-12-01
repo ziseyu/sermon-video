@@ -13,3 +13,6 @@ public/fonts/*.ttf
 # 素材：Pixabay 许可允许用，但不允许原样再分发，
 # 所以不进仓库，由 CI 每次现拉
 public/assets/pixabay/**
+
+# 本地临时 token（用完删）
+gh_token.txt
