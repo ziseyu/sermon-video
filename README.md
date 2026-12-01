@@ -12,6 +12,25 @@
 - [ ] Kaggle FLUX/SDXL 补图
 - [ ] 竖屏 9:16
 
+## 统一入口 studio.py
+
+```bash
+python studio.py new matthew5 --title "虚心的人有福了" --ref "马太福音 5:1-12"
+python studio.py fetch matthew5        # 拉素材 + 转码
+python studio.py gen                   # Kaggle 出图
+python studio.py render matthew5       # 默认交给 GitHub Actions
+python studio.py render matthew5 --where local
+python studio.py status                # 看渲染任务 / Kaggle 状态
+python studio.py all matthew5          # fetch + render
+```
+
+`render` 默认走 GitHub：会自动提交 `episodes/` 的改动、推送、触发工作流、
+轮询状态、用 curl 断点续传拉回成片到 `out/<name>.mp4`。
+
+> 依赖：`gh_token.txt`（经典 PAT，`repo` + `workflow`）和
+> `tools/pixabay_key.txt`。两者都已 gitignore。
+> 需要代理时默认走 `127.0.0.1:10808`，可用 `STUDIO_PROXY` 覆盖。
+
 ## 快速开始
 
 ```bash

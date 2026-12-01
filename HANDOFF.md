@@ -1,0 +1,125 @@
+# 交接文档（截至 2026-12-01）
+
+> 这份文档记录项目「为什么这么设计」「怎么跑」「踩过哪些坑」。
+> 会话重开后先读这里，再看 README.md。
+
+## 一句话
+
+给圣经讲道视频做一套**从文案到成片**的自动化管线：
+本地只管调样式，**素材下载和渲染全在 GitHub Actions**，**AI 出图在 Kaggle**。
+
+## 现在能做到什么（都实测过）
+
+| 能力 | 验证情况 |
+|---|---|
+| 单页经文视频（程序化背景） | ✅ 15 秒 1080p 跑通 |
+| 多场景成片（标题页 + 经文页 + 淡入转场） | ✅ 19.6 秒 1080p，GitHub 渲染成功 |
+| Pixabay 真素材当背景 | ✅ 3 个关键词 6 条素材 |
+| `github.com/ziseyu/sermon-video` 自动渲染 | ✅ 5 分 25 秒出片，产物 9.3MB |
+| Kaggle SDXL 出图 | ✅ 10 张 1216×704 |
+
+## 目录
+
+```
+src/
+  fonts.ts                 中文字体（@font-face + 3 秒超时兜底）
+  theme.ts                 配色 / 字体栈（含 Noto Serif CJK SC 回退）
+  types.ts                 Scene / Background / SermonProps
+  components/
+    AmbientBackground.tsx  纯 CSS 程序化背景（光晕漂移 + 窗光 + 暗角）
+    SceneBackground.tsx    三选一背景 + 压暗遮罩；Video/OffthreadVideo 可切换
+    VerseContent.tsx       经文排版与逐行入场（按时长自动压缩）
+  compositions/
+    VerseSlide.tsx         单页经文（快速预览）
+    VerseScene.tsx         经文场景
+    TitleScene.tsx         标题页
+    SermonVideo.tsx        TransitionSeries 多场景，fade 转场 14 帧
+    TestBackground.tsx     开发用假素材
+episodes/                  每期内容 JSON（--props 传入）
+public/
+  fonts/                   宋体/微软雅黑（**不进仓库**）
+  assets/pixabay/          Pixabay 素材（**不进仓库**，CI 每次现拉）
+  assets/backgrounds/      自己的背景（bg_test.mp4 在仓库里）
+tools/
+  fetch_pixabay.py         Pixabay 下载器（限速 / manifest / --episode）
+  normalize_clips.py       素材统一转 1920x1080 / 30fps / 无音轨 / faststart
+  resolve_assets.py        query → 实际文件（同 query 轮换），可注入 videoRenderer
+  keywords_zh_en.json      中文意象 → 英文搜索词
+kaggle/imagegen/           SDXL 出图 kernel（main.py + kernel-metadata.json）
+.github/workflows/render.yml
+```
+
+## 跑一期的流程
+
+```bash
+# 1. 本地预览调样式
+npm run dev
+
+# 2. 改 episodes/xxx.json（见下节格式）
+
+# 3. 交给 GitHub 渲染（需要 token，见「凭据」）
+gh workflow run render.yml -f episode=xxx
+gh run watch            # 或 gh run list
+gh run download <id> -n xxx -D out && unzip ...
+```
+
+CI 内部依次做：装思源宋体/Chromium 依赖 → `fetch_pixabay.py` → `normalize_clips.py`
+→ `resolve_assets.py --renderer offthread` → `npm ci` → `remotion browser ensure`
+→ `remotion render` → 上传 artifact。
+
+## episode JSON 格式
+
+```json
+{
+  "scenes": [
+    { "kind": "title", "title": "虚心的人有福了", "subtitle": "马太福音 5:1-12",
+      "durationInFrames": 90,
+      "background": { "kind": "video", "src": "...", "query": "clouds sky" } },
+    { "kind": "verse", "reference": "马太福音 5:3",
+      "text": "虚心的人有福了！\n因为天国是他们的。",
+      "durationInFrames": 180,
+      "background": { "kind": "ambient" } }
+  ],
+  "videoRenderer": "video | offthread"
+}
+```
+
+- 30 帧 = 1 秒；总时长 = Σ场景 − (场景数−1) × 14
+- `query` 给下载器读，`src` 给渲染读；CI 上由 `resolve_assets.py` 自动改写 `src`
+- `videoRenderer`：本地 `video`（省内存），CI `offthread`（稳定）
+
+## 凭据与账号
+
+| 东西 | 位置 | 说明 |
+|---|---|---|
+| GitHub | `gh_token.txt`（已 gitignore） | **经典 PAT**，需 `repo` + `workflow`。用 `GH_TOKEN` 环境变量传给 gh |
+| Pixabay | `tools/pixabay_key.txt`（已 gitignore） | 同时已设为仓库 Secret `PIXABAY_KEY` |
+| Kaggle | `~/.kaggle/kaggle.json` | CLI 已可用；kernel slug 是 **`selieyi/sermon-imagegen`** |
+
+> GitHub 仓库是**公开**的，为了 4 核 16G + 无限 Actions 分钟。
+
+## 环境坑（每条都实际踩过）
+
+1. **代理 `127.0.0.1:10808`（v2rayN）时好时坏**
+   - `git push` 有稍微大一点的对象就断（`remote end hung up`）
+   - `gh run download` 会 `unexpected EOF`
+   - 对策：**大文件/图片绝不提交**；下载用 `curl -L -C - --retry 8`
+2. **`gh auth login` 强制要 `read:org`** → 经典 PAT 也可能被拒，改用 `GH_TOKEN=... gh ...`
+3. **fine-grained PAT 不能建仓库，也没有 Actions/Secrets 权限**
+4. **Ubuntu 24.04 把 `libasound2` 改名 `libasound2t64`**
+5. **`<Video>`（Html5Video）渲染时会偶发 `delayRender` 超时卡死** → 渲染用 `OffthreadVideo`
+6. **SimSun 不能进公开仓库**（再分发有版权）→ CI 用 `fonts-noto-cjk`，字体栈回退
+7. **Kaggle Python 3.13**：钉旧 `transformers` 会让 `tokenizers` 源码编译失败 → 先 import，缺了才装
+8. 本机内存 15.8G，用户 Chrome 常驻占 5.8G → 本地渲染并发必须 ≤2，且不要后台长跑
+
+## 已知问题
+
+- 成片第 12.5 秒右侧有一条竖直细线，怀疑是素材本身的镜头光斑或转码边缘，待查
+- Kaggle 出的图还没接进 episode（需要手动填 `src`）
+- 竖屏 9:16 未做
+
+## 下一步（用户指定顺序）
+
+1. **先把现有能力封装成软件**（`studio.py` 统一入口），不加新功能
+2. 之后用户还有更多「获取视频/生成视频」的方法要接进来
+3. 配音：用户已有代码，明确要求**等他说了再接**
