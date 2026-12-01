@@ -12,6 +12,7 @@ export type VerseSceneProps = {
   background?: Background;
   /** 独立成片时从黑场浮起；放在时间轴里交给转场处理 */
   fadeFromBlack?: boolean;
+  renderer?: 'video' | 'offthread';
 };
 
 export const VerseScene: React.FC<VerseSceneProps> = ({
@@ -20,6 +21,7 @@ export const VerseScene: React.FC<VerseSceneProps> = ({
   durationInFrames,
   background,
   fadeFromBlack = false,
+  renderer,
 }) => {
   const frame = useCurrentFrame();
 
@@ -30,7 +32,11 @@ export const VerseScene: React.FC<VerseSceneProps> = ({
   return (
     <AbsoluteFill style={{backgroundColor: theme.bgEdge}}>
       <AbsoluteFill style={{opacity: openFade}}>
-        <SceneBackground background={background} durationInFrames={durationInFrames} />
+        <SceneBackground
+          background={background}
+          durationInFrames={durationInFrames}
+          renderer={renderer}
+        />
       </AbsoluteFill>
       <VerseContent
         reference={reference}

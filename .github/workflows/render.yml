@@ -43,7 +43,7 @@ jobs:
           python3 tools/normalize_clips.py
 
       - name: 解析素材路径
-        run: python3 tools/resolve_assets.py "episodes/${{ inputs.episode }}.json"
+        run: python3 tools/resolve_assets.py "episodes/${{ inputs.episode }}.json" --renderer offthread
 
       - name: 安装依赖
         run: npm ci

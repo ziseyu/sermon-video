@@ -16,3 +16,6 @@ public/assets/pixabay/**
 
 # 本地临时 token（用完删）
 gh_token.txt
+
+# Kaggle 下载产物
+kaggle_out*/

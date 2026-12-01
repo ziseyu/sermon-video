@@ -24,4 +24,10 @@ export type Scene = TitleSceneProps | VerseSceneProps;
 
 export type SermonProps = {
   scenes: Scene[];
+  /**
+   * 视频背景用哪个组件渲染：
+   * - 'video'      浏览器原生解码，省内存，适合本机预览（默认）
+   * - 'offthread'  Remotion 合成器抽帧，渲染稳定，适合 CI
+   */
+  videoRenderer?: 'video' | 'offthread';
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AbsoluteFill,
   Img,
+  OffthreadVideo,
   Video,
   interpolate,
   staticFile,
@@ -35,9 +36,14 @@ type Props = {
   background?: Background;
   /** 显式传入，避免依赖 useVideoConfig 在 Sequence 中的行为 */
   durationInFrames: number;
+  renderer?: 'video' | 'offthread';
 };
 
-export const SceneBackground: React.FC<Props> = ({background, durationInFrames}) => {
+export const SceneBackground: React.FC<Props> = ({
+  background,
+  durationInFrames,
+  renderer = 'video',
+}) => {
   const frame = useCurrentFrame();
   const t = frame / Math.max(1, durationInFrames - 1);
 
@@ -69,24 +75,23 @@ export const SceneBackground: React.FC<Props> = ({background, durationInFrames})
 
   // 视频素材
   const scale = interpolate(t, [0, 1], [1, 1.05]);
+  const videoStyle: React.CSSProperties = {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    transform: `scale(${scale})`,
+    filter: 'brightness(0.74) saturate(0.96)',
+  };
 
   return (
     <AbsoluteFill style={{backgroundColor: theme.bgEdge, overflow: 'hidden'}}>
-      {/* 用 Video 而不是 OffthreadVideo：后者要走独立合成器抽帧，
-          本机内存吃紧时会崩（compositor exited with code 3）。
-          背景只需要正常播放，原生解码足够。 */}
-      <Video
-        src={staticFile(background.src)}
-        muted
-        loop
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          transform: `scale(${scale})`,
-          filter: 'brightness(0.74) saturate(0.96)',
-        }}
-      />
+      {/* 渲染模式必须用 OffthreadVideo：Html5Video(<Video>) 在渲染时会卡在
+          delayRender 超时。本机 Studio 预览用 Video 更省内存。 */}
+      {renderer === 'offthread' ? (
+        <OffthreadVideo src={staticFile(background.src)} muted style={videoStyle} />
+      ) : (
+        <Video src={staticFile(background.src)} muted loop style={videoStyle} />
+      )}
       <Scrim />
     </AbsoluteFill>
   );

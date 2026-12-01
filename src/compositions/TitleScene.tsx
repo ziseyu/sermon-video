@@ -11,6 +11,7 @@ export type TitleSceneProps = {
   subtitle?: string;
   durationInFrames: number;
   background?: Background;
+  renderer?: 'video' | 'offthread';
 };
 
 export const TitleScene: React.FC<TitleSceneProps> = ({
@@ -18,6 +19,7 @@ export const TitleScene: React.FC<TitleSceneProps> = ({
   subtitle,
   durationInFrames,
   background,
+  renderer,
 }) => {
   const frame = useCurrentFrame();
 
@@ -42,7 +44,11 @@ export const TitleScene: React.FC<TitleSceneProps> = ({
 
   return (
     <AbsoluteFill style={{backgroundColor: theme.bgEdge}}>
-      <SceneBackground background={background} durationInFrames={durationInFrames} />
+      <SceneBackground
+        background={background}
+        durationInFrames={durationInFrames}
+        renderer={renderer}
+      />
 
       <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center'}}>
         <div style={{width: 1500, textAlign: 'center'}}>

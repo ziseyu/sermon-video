@@ -32,12 +32,21 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("episode", type=Path)
     ap.add_argument("--out", type=Path, default=ROOT / "out" / "resolved")
+    ap.add_argument(
+        "--renderer",
+        choices=["video", "offthread"],
+        help="写入 videoRenderer：CI 用 offthread（渲染稳定），本地用 video（省内存）",
+    )
     args = ap.parse_args()
 
     if not args.episode.exists():
         sys.exit(f"找不到 episode：{args.episode}")
 
     data = json.loads(args.episode.read_text(encoding="utf-8"))
+
+    if args.renderer:
+        data["videoRenderer"] = args.renderer
+        print(f"videoRenderer = {args.renderer}")
 
     # query -> [文件名]（manifest 顺序即打分顺序）
     by_query: dict[str, list[str]] = {}
