@@ -1,9 +1,53 @@
-# 交接文档（截至 2026-12-01）
+# 交接文档（截至 2026-12-02）
 
 > 这份文档记录项目「为什么这么设计」「怎么跑」「踩过哪些坑」。
 > 会话重开后先读这里，再看 README.md。
 
-## 最新进展（2026-12-01 晚）
+## 最新进展（2026-12-02 凌晨）
+
+### 界面推翻重做：从「期数编辑器」改成「素材工作台」
+
+用户看完 v1 的原话：
+
+> 这是什么？干吗用的？左边是标题，右边是素材视频？就这？我想开发的是一个工作台，
+> 用来连接素材网站 API 来下载素材，和用 github 或者 kaggle 做它该做的事情。
+> 我是做视频，寻找和生成素材。
+
+所以主界面现在是**四个标签页**，默认落在「找素材」：
+
+| 标签 | 干什么 | 后端接口 |
+|---|---|---|
+| ① 找素材 | 输英文关键词搜 Pixabay → 缩略图墙 → 勾选 → 批量下载并自动转 1080p | `GET /api/search`、`POST /api/download` |
+| ② 生成图片 | 一行一条画面描述 → 推 Kaggle SDXL 出图 → 自动落到 `public/assets/ai/` | `POST /api/gen` |
+| ③ 合成视频 | 选/新建一期，卡片式编辑镜头，每个镜头有**背景缩略图**，可选素材库任一视频/AI 图 | `PUT /api/episode/<名>` |
+| 任务 | 轮询作业输出，实时日志 | `GET /api/job/<id>` |
+
+关键实现点：
+
+- **缩略图必须走本地代理**：`GET /thumb?u=<cdn.pixabay.com 地址>`，服务端下载后缓存在
+  `out/thumbs/`（sha1 命名）。直接让浏览器引 CDN，在本机梯子没开时整面墙全是黑的。
+- **媒体路由 `/media/<public 下的相对路径>`**，例如 `/media/assets/ai/ai_000.png`。
+  episode JSON 里的 `src` 仍然是相对 `public/` 的路径（Remotion `staticFile()` 要这个），
+  两者别混。（旧的 `/assets/...` 路由保留兼容，会变成 `/assets/assets/...` 这种丑路径。）
+- `library()` 会跳过 **< 1KB 的残文件**——Kaggle 下载中断会留下 0 字节 png，
+  在墙上显示成破图。
+- Kaggle 出图的 zip 里是 `images/ai_000.png`，`studio.py` 现在**摊平**提取到 `ai/` 一层，
+  否则素材库 glob 不到。
+- 合成页默认选**第一个有镜头的期**，不再默认到旧格式空壳（`{"scenes": []}`）。
+- 开发工具 `tools/shot_ui.py`：Playwright 无头截图三个标签页 + 走一遍搜索流程，
+  用来肉眼验收界面。Chrome 自带的 `--headless --screenshot` 在这台机器上会挂住，
+  用 Playwright（`PLAYWRIGHT_BROWSERS_PATH=D:/Apps/ms-playwright`）才稳。
+
+### 已知没做的
+
+- **AI 图在 GitHub Actions 上用不了**：`kaggle_out*/` 和 pixabay 素材都 gitignore 了，
+  CI 每次自己现下 pixabay；但 AI 图只能本地产。要云端也能用 AI 图，得让 workflow
+  先跑一次 Kaggle 或把图提交进仓库（`public/assets/ai/` 目前**没有**被忽略，8 张约 8MB）。
+- 竖屏 9:16 没做。
+- 12.5s 处那条竖线伪影还没查。
+- 配音按用户要求**搁置**，别自作主张接。
+
+## 上一版进展（2026-12-01 晚）
 
 - `studio.py` 已写完并**端到端验证通过**：`python studio.py render sermon_matthew5`
   自动触发 GitHub Actions → 轮询 → curl 断点续传拉回，产出 `out/sermon_matthew5.mp4`（9.3MB / 19.6s）。

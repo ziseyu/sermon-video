@@ -1,13 +1,17 @@
 const state = {
-  name: null,
+  results: [],
+  selected: new Map(),
+  library: { videos: [], images: [] },
+  episodes: [],
+  episodeName: null,
   data: null,
   job: null,
   lastLogLen: 0,
-  saveTimer: null,
   pollTimer: null,
+  saveTimer: null,
 };
 
-const $ = (sel) => document.querySelector(sel);
+const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -30,132 +34,317 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._t);
-  t._t = setTimeout(() => t.classList.remove('show'), 2400);
+  t._t = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-// ---------------------------------------------------------------- 期数列表
+// ---------------------------------------------------------------- 标签页
 
-async function loadEpisodes() {
-  const list = await api('/api/episodes');
-  const box = $('#episode-list');
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b) =>
+    b.classList.toggle('active', b.dataset.tab === name)
+  );
+  document.querySelectorAll('.tab').forEach((s) =>
+    s.classList.toggle('active', s.id === 'tab-' + name)
+  );
+  // 选择条只在「找素材」出现，别跟着跑到别的页
+  const bar = document.getElementById('selbar');
+  if (bar) bar.classList.toggle('hidden', name !== 'materials' || state.selected.size === 0);
+  if (name === 'compose') loadEpisodes();
+  if (name === 'materials') loadLibrary();
+  if (name === 'generate') loadLibrary();
+}
+
+document.querySelectorAll('.tab-btn').forEach((b) => {
+  b.onclick = () => switchTab(b.dataset.tab);
+});
+
+// ---------------------------------------------------------------- 找素材
+
+async function doSearch() {
+  const q = $('#q').value.trim();
+  if (!q) return toast('先输入英文关键词');
+  const btn = $('#btn-search');
+  btn.disabled = true;
+  btn.textContent = '搜索中…';
+  try {
+    const minDur = $('#min-dur').value || 5;
+    const maxDur = $('#max-dur').value || 30;
+    const data = await api(
+      `/api/search?q=${encodeURIComponent(q)}&min_dur=${minDur}&max_dur=${maxDur}`
+    );
+    state.results = data.items || [];
+    state.selected.clear();
+    renderResults();
+    updateSelBar();
+    $('#search-count').textContent = `找到 ${state.results.length} 条（Pixabay）`;
+  } catch (e) {
+    toast('搜索失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '搜索';
+  }
+}
+
+function renderResults() {
+  const box = $('#results');
   box.innerHTML = '';
-  if (!list.length) {
-    box.appendChild(el('div', 'empty', '还没有期数'));
+  if (!state.results.length) {
+    box.appendChild(el('div', 'empty', '搜一下试试，比如 clouds sky'));
     return;
   }
-  for (const ep of list) {
-    const item = el('div', 'ep-item' + (ep.name === state.name ? ' active' : ''));
-    item.appendChild(el('div', 'name', ep.title || ep.name));
-    item.appendChild(
-      el('div', 'meta', `${ep.name} · ${ep.scenes} 个场景 · ${ep.seconds}s`)
+  for (const it of state.results) {
+    const card = el('div', 'card');
+    if (state.selected.has(it.id)) card.classList.add('selected');
+
+    const img = el('img', 'thumb');
+    img.loading = 'lazy';
+    // 走本地代理缓存，浏览器有没有挂梯子都能看到缩略图
+    img.src = it.thumb ? '/thumb?u=' + encodeURIComponent(it.thumb) : '';
+    img.onerror = () => { img.style.opacity = 0.15; };
+    card.appendChild(img);
+
+    card.appendChild(el('div', 'check', '✓'));
+    if (it.duration) card.appendChild(el('div', 'badge', it.duration + 's'));
+
+    const meta = el('div', 'meta');
+    meta.appendChild(el('div', 'title', (it.tags || '').split(',').slice(0, 3).join(', ') || '未命名'));
+    meta.appendChild(
+      el('div', '', `${it.width}×${it.height} · ${it.size_mb}MB · ${it.user || ''}`)
     );
-    item.onclick = () => selectEpisode(ep.name);
-    box.appendChild(item);
+    card.appendChild(meta);
+
+    card.onclick = () => {
+      if (state.selected.has(it.id)) state.selected.delete(it.id);
+      else state.selected.set(it.id, it);
+      card.classList.toggle('selected');
+      updateSelBar();
+    };
+    box.appendChild(card);
   }
 }
 
-async function selectEpisode(name) {
-  state.name = name;
-  state.data = await api('/api/episode/' + encodeURIComponent(name));
-  await loadEpisodes();
-  renderEditor();
+function updateSelBar() {
+  const bar = $('#selbar');
+  const n = state.selected.size;
+  bar.classList.toggle('hidden', n === 0);
+  $('#sel-count').textContent = `已选 ${n} 条`;
 }
 
-async function createEpisode() {
-  const name = prompt('期数标识（英文/数字，会作为文件名）', 'sermon' + Date.now().toString().slice(-4));
-  if (!name) return;
-  const title = prompt('标题', '') || '';
-  const ref = prompt('经文出处', '') || '';
-  const data = {
-    scenes: [
-      {
-        kind: 'title',
-        title: title || '标题占位',
-        subtitle: ref,
-        durationInFrames: 90,
-        background: { kind: 'video', query: 'clouds sky' },
-      },
-      {
-        kind: 'verse',
-        reference: ref || '马太福音 5:3',
-        text: '第一行经文\n第二行经文',
-        durationInFrames: 180,
-        background: { kind: 'video', query: 'sunlight rays' },
-      },
-    ],
-  };
-  await api('/api/episode/' + encodeURIComponent(name), {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  });
-  await selectEpisode(name);
-  toast('已创建 ' + name);
+async function downloadSelected() {
+  const items = [...state.selected.values()];
+  if (!items.length) return;
+  const query = $('#q').value.trim() || 'clip';
+  try {
+    const res = await api('/api/download', {
+      method: 'POST',
+      body: JSON.stringify({ items, query }),
+    });
+    switchTab('jobs');
+    watchJob(res.job, '下载素材');
+  } catch (e) {
+    toast('提交失败：' + e.message);
+  }
 }
 
-// ---------------------------------------------------------------- 编辑器
+// ---------------------------------------------------------------- 素材库
 
-function sceneSeconds(n) {
-  return (n / 30).toFixed(1);
+async function loadLibrary() {
+  try {
+    const lib = await api('/api/library');
+    state.library = lib;
+    renderLibrary('#library', lib.videos, lib.images);
+    renderLibrary('#ai-library', [], lib.images);
+    $('#lib-count').textContent = `${lib.videos.length} 个视频 · ${lib.images.length} 张图`;
+  } catch (e) {
+    console.error(e);
+  }
 }
 
-function totalSeconds() {
-  const scenes = state.data?.scenes || [];
-  const frames = scenes.reduce((a, s) => a + (Number(s.durationInFrames) || 0), 0);
-  return Math.max(0, frames - Math.max(0, scenes.length - 1) * 14) / 30;
-}
-
-function renderEditor() {
-  const box = $('#editor');
+function renderLibrary(sel, videos, images) {
+  const box = document.querySelector(sel);
+  if (!box) return;
   box.innerHTML = '';
-  if (!state.data) return;
-
-  const bar = el('div', 'toolbar');
-  const saveBtn = el('button', 'primary', '保存');
-  saveBtn.onclick = () => saveNow();
-  bar.appendChild(saveBtn);
-
-  const actions = [
-    ['预览静帧', () => runJob('preview')],
-    ['拉素材', () => runJob('fetch')],
-    ['Kaggle 出图', () => runJob('gen')],
-    ['云端渲染', () => runJob('render', 'github')],
-    ['本地渲染', () => runJob('render', 'local')],
-    ['状态', () => runJob('status')],
-  ];
-  for (const [label, fn] of actions) {
-    const b = el('button', '', label);
-    b.onclick = fn;
-    bar.appendChild(b);
+  const all = [...videos, ...images];
+  if (!all.length) {
+    box.appendChild(el('div', 'empty', '素材库还是空的'));
+    return;
   }
+  for (const it of all) {
+    const card = el('div', 'card');
+    let media;
+    if (it.kind === 'video') {
+      media = document.createElement('video');
+      media.className = 'thumb';
+      media.src = it.url;
+      media.muted = true;
+      media.preload = 'metadata';
+      media.onmouseenter = () => media.play().catch(() => {});
+      media.onmouseleave = () => { media.pause(); media.currentTime = 0; };
+    } else {
+      media = el('img', 'thumb');
+      media.src = it.url;
+      media.loading = 'lazy';
+    }
+    card.appendChild(media);
 
-  const total = el('span', 'pill', `总时长 ${totalSeconds().toFixed(1)}s`);
-  bar.appendChild(total);
-  box.appendChild(bar);
+    const meta = el('div', 'meta');
+    meta.appendChild(el('div', 'title', it.name));
+    meta.appendChild(el('div', '', `${it.size_mb}MB · ${it.mtime}`));
+    card.appendChild(meta);
+    card.onclick = () => window.open(it.url, '_blank');
+    box.appendChild(card);
+  }
+}
 
-  const titleRow = el('div', 'row');
-  titleRow.appendChild(el('label', '', '期数'));
-  const nameInput = el('input');
-  nameInput.value = state.name;
-  nameInput.disabled = true;
-  titleRow.appendChild(nameInput);
-  box.appendChild(titleRow);
+// ---------------------------------------------------------------- 生成图片
 
+async function submitGen() {
+  const lines = $('#prompts').value
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!lines.length) return toast('至少写一条画面描述');
+  try {
+    const res = await api('/api/gen', {
+      method: 'POST',
+      body: JSON.stringify({ prompts: lines }),
+    });
+    switchTab('jobs');
+    watchJob(res.job, 'Kaggle 出图');
+  } catch (e) {
+    toast('提交失败：' + e.message);
+  }
+}
+
+// ---------------------------------------------------------------- 任务
+
+function setPill(cls, text) {
+  const pill = $('#job-pill');
+  pill.className = 'pill ' + cls;
+  pill.textContent = text;
+}
+
+function appendLog(lines) {
+  const log = $('#log');
+  if (!log) return;
+  log.textContent += lines.join('\n') + '\n';
+  log.scrollTop = log.scrollHeight;
+}
+
+function watchJob(jid, label) {
+  state.job = jid;
+  state.lastLogLen = 0;
+  state.jobLabel = label || '';
+  $('#log').textContent = '';
+  setPill('running', '运行中：' + (label || ''));
+  pollJob();
+}
+
+async function pollJob() {
+  clearTimeout(state.pollTimer);
+  if (!state.job) return;
+  try {
+    const job = await api('/api/job/' + state.job);
+    const lines = job.lines || [];
+    if (lines.length > state.lastLogLen) {
+      appendLog(lines.slice(state.lastLogLen));
+      state.lastLogLen = lines.length;
+    }
+    if (job.status === 'running') {
+      state.pollTimer = setTimeout(pollJob, 1200);
+      return;
+    }
+    state.job = null;
+    if (job.status === 'done') {
+      setPill('done', '完成');
+      toast((state.jobLabel || '任务') + ' 完成');
+      await afterJob(job.action);
+    } else {
+      setPill('failed', '失败');
+      toast('任务失败，看「任务」标签的日志');
+    }
+  } catch (e) {
+    state.pollTimer = setTimeout(pollJob, 2000);
+  }
+}
+
+async function afterJob(action) {
+  await loadLibrary();
+  if (action === 'download') {
+    state.selected.clear();
+    updateSelBar();
+  }
+  if (action === 'preview' && state.episodeName) {
+    const box = $('#compose-preview');
+    box.innerHTML = '';
+    const img = el('img');
+    img.src = `/files/preview_${encodeURIComponent(state.episodeName)}.png?t=${Date.now()}`;
+    box.appendChild(img);
+    switchTab('compose');
+  }
+}
+
+// ---------------------------------------------------------------- 合成
+
+async function loadEpisodes() {
+  try {
+    state.episodes = await api('/api/episodes');
+  } catch {
+    state.episodes = [];
+  }
+  const sel = $('#episode-select');
+  const keep = state.episodeName;
+  sel.innerHTML = '';
+  if (!state.episodes.length) {
+    const o = el('option', '', '还没有，点右边新建');
+    o.value = '';
+    sel.appendChild(o);
+    return;
+  }
+  for (const ep of state.episodes) {
+    const o = el('option', '', `${ep.title}（${ep.name} · ${ep.seconds}s）`);
+    o.value = ep.name;
+    if (ep.name === keep) o.selected = true;
+    sel.appendChild(o);
+  }
+  if (!keep) {
+    // 默认选第一个有镜头数据的，旧格式空壳往后排
+    const first = state.episodes.find((e) => e.scenes > 0) || state.episodes[0];
+    await loadEpisode(first.name);
+  }
+  sel.value = state.episodeName || sel.value;   // 下拉框跟当前编辑的期保持同步
+}
+
+async function loadEpisode(name) {
+  state.episodeName = name;
+  state.data = await api('/api/episode/' + encodeURIComponent(name));
+  renderCompose();
+}
+
+function renderCompose() {
+  const box = $('#compose-editor');
+  box.innerHTML = '';
+  if (!state.data) {
+    box.appendChild(el('div', 'empty', '先建一期，或从上面选一期'));
+    return;
+  }
+  if (!Array.isArray(state.data.scenes)) state.data.scenes = [];
   state.data.scenes.forEach((scene, i) => box.appendChild(renderScene(scene, i)));
 
-  const addBar = el('div', 'toolbar');
-  const addVerse = el('button', 'ghost', '+ 经文场景');
+  const bar = el('div', 'toolbar');
+  const addVerse = el('button', '', '+ 经文页');
   addVerse.onclick = () => {
     state.data.scenes.push({
       kind: 'verse',
       reference: '马太福音 5:3',
       text: '第一行经文\n第二行经文',
       durationInFrames: 180,
-      background: { kind: 'video', query: 'clouds sky' },
+      background: { kind: 'ambient' },
     });
     markDirty();
-    renderEditor();
+    renderCompose();
   };
-  const addTitle = el('button', 'ghost', '+ 标题页');
+  const addTitle = el('button', '', '+ 标题页');
   addTitle.onclick = () => {
     state.data.scenes.push({
       kind: 'title',
@@ -165,30 +354,28 @@ function renderEditor() {
       background: { kind: 'ambient' },
     });
     markDirty();
-    renderEditor();
+    renderCompose();
   };
-  addBar.appendChild(addVerse);
-  addBar.appendChild(addTitle);
-  box.appendChild(addBar);
+  bar.appendChild(addVerse);
+  bar.appendChild(addTitle);
+  bar.appendChild(el('span', 'hint', `总时长 ${totalSeconds().toFixed(1)} 秒`));
+  box.appendChild(bar);
+}
 
-  const pv = el('div', 'preview-wrap');
-  const img = el('img');
-  img.id = 'preview-img';
-  img.src = `/files/preview_${encodeURIComponent(state.name)}.png?t=${Date.now()}`;
-  img.onerror = () => pv.classList.add('hidden');
-  pv.appendChild(img);
-  box.appendChild(pv);
+function totalSeconds() {
+  const scenes = state.data?.scenes || [];
+  const frames = scenes.reduce((a, s) => a + (Number(s.durationInFrames) || 0), 0);
+  return Math.max(0, frames - Math.max(0, scenes.length - 1) * 14) / 30;
 }
 
 function renderScene(scene, i) {
   const card = el('div', 'scene');
-
   const head = el('div', 'scene-head');
-  head.appendChild(el('span', 'idx', `场景 ${i + 1}`));
+  head.appendChild(el('span', 'idx', `镜头 ${i + 1}`));
+
   const kindSel = el('select');
-  kindSel.style.width = '120px';
-  for (const k of ['title', 'verse']) {
-    const o = el('option', '', k === 'title' ? '标题页' : '经文页');
+  for (const [k, label] of [['title', '标题页'], ['verse', '经文页']]) {
+    const o = el('option', '', label);
     o.value = k;
     if (scene.kind === k) o.selected = true;
     kindSel.appendChild(o);
@@ -198,60 +385,59 @@ function renderScene(scene, i) {
     if (scene.kind === 'title') {
       scene.title ??= '新标题';
       scene.subtitle ??= '';
+      delete scene.reference;
+      delete scene.text;
     } else {
       scene.reference ??= '马太福音 5:3';
       scene.text ??= '第一行经文\n第二行经文';
+      delete scene.title;
+      delete scene.subtitle;
     }
     markDirty();
-    renderEditor();
+    renderCompose();
   };
   head.appendChild(kindSel);
   head.appendChild(el('span', 'spacer'));
 
-  const up = el('button', 'ghost', '↑');
+  const up = el('button', '', '↑');
   up.onclick = () => {
     if (i === 0) return;
     const s = state.data.scenes;
     [s[i - 1], s[i]] = [s[i], s[i - 1]];
     markDirty();
-    renderEditor();
+    renderCompose();
   };
-  const down = el('button', 'ghost', '↓');
+  const down = el('button', '', '↓');
   down.onclick = () => {
     const s = state.data.scenes;
     if (i === s.length - 1) return;
     [s[i + 1], s[i]] = [s[i], s[i + 1]];
     markDirty();
-    renderEditor();
+    renderCompose();
   };
-  const del = el('button', 'ghost', '删除');
+  const del = el('button', '', '删除');
   del.onclick = () => {
-    if (!confirm(`删除场景 ${i + 1}？`)) return;
     state.data.scenes.splice(i, 1);
     markDirty();
-    renderEditor();
+    renderCompose();
   };
   head.appendChild(up);
   head.appendChild(down);
   head.appendChild(del);
   card.appendChild(head);
 
-  const field = (label, node, hint) => {
+  const field = (label, node) => {
     const row = el('div', 'row');
     row.appendChild(el('label', '', label));
     row.appendChild(node);
     card.appendChild(row);
-    if (hint) card.appendChild(el('div', 'hint', hint));
     return node;
   };
 
   const textInput = (value, onChange) => {
     const inp = el('input');
     inp.value = value ?? '';
-    inp.oninput = () => {
-      onChange(inp.value);
-      markDirty();
-    };
+    inp.oninput = () => { onChange(inp.value); markDirty(); };
     return inp;
   };
 
@@ -261,12 +447,10 @@ function renderScene(scene, i) {
   } else {
     field('出处', textInput(scene.reference, (v) => (scene.reference = v)));
     const ta = el('textarea');
+    ta.rows = 3;
     ta.value = scene.text ?? '';
-    ta.oninput = () => {
-      scene.text = ta.value;
-      markDirty();
-    };
-    field('经文', ta, '每行就是画面里的一行字');
+    ta.oninput = () => { scene.text = ta.value; markDirty(); };
+    field('经文', ta);
   }
 
   const dur = el('input');
@@ -277,45 +461,90 @@ function renderScene(scene, i) {
   dur.oninput = () => {
     scene.durationInFrames = Number(dur.value) || 0;
     markDirty();
-    updateTotalPill();
   };
-  field('时长(帧)', dur, `30 帧 = 1 秒，当前约 ${sceneSeconds(Number(dur.value) || 0)} 秒`);
+  field('时长(帧)', dur);
 
-  const bgKind = el('select');
-  for (const k of ['ambient', 'video', 'image']) {
-    const label = { ambient: '程序化背景', video: '视频素材', image: 'AI 图片' }[k];
-    const o = el('option', '', label);
-    o.value = k;
-    if ((scene.background?.kind || 'ambient') === k) o.selected = true;
-    bgKind.appendChild(o);
+  // 背景：程序化 / 素材库里的某个文件 / 关键词
+  const bg = scene.background || { kind: 'ambient' };
+  const picker = el('select');
+  const optAmbient = el('option', '', '程序化光晕（不用素材）');
+  optAmbient.value = '__ambient';
+  picker.appendChild(optAmbient);
+
+  const optKeyword = el('option', '', '按关键词自动找素材');
+  optKeyword.value = '__query';
+  picker.appendChild(optKeyword);
+
+  const gVideos = el('optgroup');
+  gVideos.label = '视频素材';
+  for (const v of state.library.videos) {
+    const o = el('option', '', v.name);
+    o.value = 'v|' + v.rel;
+    gVideos.appendChild(o);
   }
-  bgKind.onchange = () => {
-    scene.background = { kind: bgKind.value };
-    if (scene.background.kind === 'video') scene.background.query = 'clouds sky';
-    markDirty();
-    renderEditor();
-  };
-  field('背景类型', bgKind);
+  if (gVideos.children.length) picker.appendChild(gVideos);
 
-  if (scene.background && scene.background.kind !== 'ambient') {
+  const gImages = el('optgroup');
+  gImages.label = 'AI 图片';
+  for (const im of state.library.images) {
+    const o = el('option', '', im.name);
+    o.value = 'i|' + im.rel;
+    gImages.appendChild(o);
+  }
+  if (gImages.children.length) picker.appendChild(gImages);
+
+  if (bg.kind === 'ambient') picker.value = '__ambient';
+  else if (bg.query) picker.value = '__query';
+  else if (bg.src) picker.value = (bg.kind === 'image' ? 'i|' : 'v|') + bg.src;
+  else picker.value = '__ambient';
+
+  picker.onchange = () => {
+    const v = picker.value;
+    if (v === '__ambient') scene.background = { kind: 'ambient' };
+    else if (v === '__query') scene.background = { kind: 'video', query: 'clouds sky' };
+    else {
+      const [kind, rel] = v.split('|');
+      scene.background = { kind: kind === 'i' ? 'image' : 'video', src: rel };
+    }
+    markDirty();
+    renderCompose();
+  };
+  field('背景', picker);
+
+  // 背景缩略图，一眼看出这个镜头挂了什么素材
+  const prev = el('div', 'bg-preview');
+  const cur = scene.background || { kind: 'ambient' };
+  if (cur.kind === 'image' && cur.src) {
+    const im = el('img');
+    im.src = '/media/' + cur.src;
+    prev.appendChild(im);
+  } else if (cur.kind === 'video' && cur.src) {
+    const vd = document.createElement('video');
+    vd.src = '/media/' + cur.src;
+    vd.muted = true;
+    vd.preload = 'metadata';
+    vd.playsInline = true;
+    vd.onmouseenter = () => vd.play().catch(() => {});
+    vd.onmouseleave = () => { vd.pause(); vd.currentTime = 0; };
+    prev.appendChild(vd);
+  } else if (cur.query) {
+    prev.appendChild(el('div', 'swatch query', '关键词：' + cur.query));
+  } else {
+    prev.appendChild(el('div', 'swatch ambient', '程序化光晕'));
+  }
+  const prevRow = el('div', 'row');
+  prevRow.appendChild(el('label', '', '预览'));
+  prevRow.appendChild(prev);
+  card.appendChild(prevRow);
+
+  if (scene.background?.kind !== 'ambient' && scene.background?.query !== undefined) {
     field(
-      '搜索词',
-      textInput(scene.background.query, (v) => (scene.background.query = v)),
-      '英文，渲染时会自动解析成下载到的素材文件'
-    );
-    field(
-      '素材文件',
-      textInput(scene.background.src, (v) => (scene.background.src = v)),
-      '留空则由搜索词自动决定'
+      '关键词',
+      textInput(scene.background.query, (v) => (scene.background.query = v))
     );
   }
 
   return card;
-}
-
-function updateTotalPill() {
-  const pill = document.querySelector('.toolbar .pill');
-  if (pill) pill.textContent = `总时长 ${totalSeconds().toFixed(1)}s`;
 }
 
 function markDirty() {
@@ -324,140 +553,82 @@ function markDirty() {
 }
 
 async function saveNow() {
-  if (!state.name || !state.data) return;
+  if (!state.episodeName || !state.data) return;
   clearTimeout(state.saveTimer);
   try {
-    await api('/api/episode/' + encodeURIComponent(state.name), {
+    await api('/api/episode/' + encodeURIComponent(state.episodeName), {
       method: 'PUT',
       body: JSON.stringify(state.data),
     });
-    await loadEpisodes();
-    toast('已保存');
   } catch (e) {
     toast('保存失败：' + e.message);
   }
 }
 
-// ---------------------------------------------------------------- 任务
-
-async function runJob(action, where) {
-  if (!state.name && action !== 'status') {
-    toast('先选一期');
-    return;
-  }
-  if (state.job) {
-    toast('有任务在跑，先等它完成');
-    return;
-  }
-  await saveNow();
-  const res = await api('/api/job', {
-    method: 'POST',
-    body: JSON.stringify({ action, name: state.name, where, frame: 150 }),
+async function newEpisode() {
+  const name = prompt('这一期的标识（英文/数字）', 'sermon' + Date.now().toString().slice(-4));
+  if (!name) return;
+  const title = prompt('标题', '') || '';
+  const ref = prompt('经文出处', '') || '';
+  const data = {
+    scenes: [
+      {
+        kind: 'title', title: title || '标题占位', subtitle: ref,
+        durationInFrames: 90, background: { kind: 'ambient' },
+      },
+      {
+        kind: 'verse', reference: ref || '马太福音 5:3',
+        text: '第一行经文\n第二行经文',
+        durationInFrames: 180, background: { kind: 'ambient' },
+      },
+    ],
+  };
+  await api('/api/episode/' + encodeURIComponent(name), {
+    method: 'PUT',
+    body: JSON.stringify(data),
   });
-  state.job = res.job;
-  state.lastLogLen = 0;
-  $('#log').textContent = '';
-  setPill('running', '运行中：' + action);
-  pollJob();
+  state.episodeName = null;
+  await loadEpisodes();
+  await loadEpisode(name);
+  $('#episode-select').value = name;
+  toast('已新建 ' + name);
 }
 
-function setPill(cls, text) {
-  const pill = $('#job-pill');
-  pill.className = 'pill ' + cls;
-  pill.textContent = text;
-}
+// ---------------------------------------------------------------- 任务按钮
 
-async function pollJob() {
-  clearTimeout(state.pollTimer);
-  if (!state.job) return;
+async function runStudio(action, where) {
+  if (!state.episodeName) return toast('先选一期');
+  await saveNow();
   try {
-    const job = await api('/api/job/' + state.job);
-    const lines = job.lines || [];
-    if (lines.length > state.lastLogLen) {
-      const log = $('#log');
-      log.textContent += lines.slice(state.lastLogLen).join('\n') + '\n';
-      log.scrollTop = log.scrollHeight;
-      state.lastLogLen = lines.length;
-    }
-    if (job.status === 'running') {
-      state.pollTimer = setTimeout(pollJob, 1200);
-      return;
-    }
-    state.job = null;
-    if (job.status === 'done') {
-      setPill('done', '完成');
-      await onJobDone(job);
-    } else {
-      setPill('failed', '失败');
-      toast('任务失败，看日志');
-    }
+    const res = await api('/api/job', {
+      method: 'POST',
+      body: JSON.stringify({
+        action, name: state.episodeName, where, frame: 150,
+      }),
+    });
+    switchTab('jobs');
+    watchJob(res.job, action);
   } catch (e) {
-    state.pollTimer = setTimeout(pollJob, 2000);
+    toast('提交失败：' + e.message);
   }
 }
 
-async function onJobDone(job) {
-  if (job.action === 'preview') {
-    const img = $('#preview-img');
-    if (img) img.src = `/files/preview_${encodeURIComponent(state.name)}.png?t=${Date.now()}`;
-    toast('预览已更新');
-  }
-  if (job.action === 'render' || job.action === 'all') {
-    await loadVideos();
-    toast('成片已就绪');
-  }
-  if (job.action === 'gen') {
-    toast('图片已下载到 public/assets/ai');
-  }
-  if (job.action === 'fetch') {
-    toast('素材已更新');
-  }
-}
+// ---------------------------------------------------------------- 绑定
 
-// ---------------------------------------------------------------- 成片
-
-async function loadVideos() {
-  const list = await api('/api/videos');
-  let box = $('#videos');
-  if (!box) {
-    box = el('div', 'videos');
-    box.id = 'videos';
-    box.appendChild(el('h3', '', '成片'));
-    $('#editor').appendChild(box);
-  }
-  box.querySelectorAll('.video-item').forEach((n) => n.remove());
-  if (!list.length) {
-    box.appendChild(el('div', 'empty', '还没有成片'));
-    return;
-  }
-  for (const v of list) {
-    const item = el('div', 'video-item');
-    const a = el('a', '', v.name);
-    a.href = '/files/' + encodeURIComponent(v.name);
-    a.target = '_blank';
-    item.appendChild(a);
-    item.appendChild(el('span', 'meta', `${v.size_mb} MB · ${v.mtime}`));
-    box.appendChild(item);
-  }
-}
-
-// ---------------------------------------------------------------- 启动
-
-$('#btn-new').onclick = createEpisode;
-$('#btn-clear-log').onclick = () => {
-  $('#log').textContent = '';
-  state.lastLogLen = 0;
-};
+$('#btn-search').onclick = doSearch;
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+$('#btn-download').onclick = downloadSelected;
+$('#btn-gen').onclick = submitGen;
+$('#btn-new-episode').onclick = newEpisode;
+$('#episode-select').onchange = (e) => loadEpisode(e.target.value);
+$('#btn-preview').onclick = () => runStudio('preview');
+$('#btn-render-cloud').onclick = () => runStudio('render', 'github');
+$('#btn-render-local').onclick = () => runStudio('render', 'local');
+$('#btn-clear-log').onclick = () => { $('#log').textContent = ''; state.lastLogLen = 0; };
 
 (async function init() {
-  await loadEpisodes();
-  await loadVideos();
-  const want = new URLSearchParams(location.search).get('episode');
-  if (want) {
-    try {
-      await selectEpisode(want);
-    } catch (e) {
-      toast('打不开 ' + want);
-    }
-  }
+  await loadLibrary();
+  const h = (location.hash || '').replace('#', '');
+  if (['materials', 'generate', 'compose', 'jobs'].includes(h)) switchTab(h);
+  $('#q').focus();
 })();

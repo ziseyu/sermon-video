@@ -201,9 +201,11 @@ def cmd_gen(args: argparse.Namespace) -> None:
     for z in tmp.glob("*.zip"):
         with zipfile.ZipFile(z) as zf:
             for member in zf.namelist():
-                if member.endswith(".png"):
-                    zf.extract(member, ai_dir)
-                    count += 1
+                if not member.endswith(".png"):
+                    continue
+                # 压包里带 images/ 子目录，摊平到 ai/ 一层，方便素材库和 src 引用
+                (ai_dir / Path(member).name).write_bytes(zf.read(member))
+                count += 1
     print(f"\n[OK] {count} 张图 → {ai_dir}")
     print('  在 episode JSON 里用：{"kind":"image","src":"assets/ai/ai_000.png"}')
 

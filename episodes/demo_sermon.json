@@ -5,14 +5,18 @@
       "title": "虚心的人有福了",
       "subtitle": "马太福音 5:1-12",
       "durationInFrames": 90,
-      "background": { "kind": "ambient" }
+      "background": {
+        "kind": "ambient"
+      }
     },
     {
       "kind": "verse",
       "reference": "马太福音 5:3",
       "text": "虚心的人有福了！\n因为天国是他们的。",
       "durationInFrames": 180,
-      "background": { "kind": "ambient" }
+      "background": {
+        "kind": "ambient"
+      }
     },
     {
       "kind": "verse",

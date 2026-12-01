@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-sermon-studio 本地界面服务。
+sermon-studio 素材工作台 —— 本地服务。
 
-只用 Python 标准库，不装任何新依赖。
-所有重活都是调用 studio.py 的子命令，输出实时回传到网页。
+只用 Python 标准库。职责：
+  · 搜素材（Pixabay API，不下载先看）
+  · 批量下载选中素材
+  · 浏览本地素材库（视频 + AI 生成图）
+  · 提交 AI 出图任务到 Kaggle
+  · 合成（调用 studio.py）
 
-启动：双击项目根目录的 启动.bat，或 python app/server.py
+启动：双击 启动.bat，或 python app/server.py
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -19,16 +24,29 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
 EPISODES = ROOT / "episodes"
 OUT = ROOT / "out"
+PUBLIC = ROOT / "public"
+PIXABAY = PUBLIC / "assets" / "pixabay"
+PIXABAY_1080 = PIXABAY / "1080"
+AI_DIR = PUBLIC / "assets" / "ai"
+THUMBS = OUT / "thumbs"
+KERNEL_DIR = ROOT / "kaggle" / "imagegen"
+
+sys.path.insert(0, str(ROOT / "tools"))
+try:
+    import fetch_pixabay as pb  # noqa: E402
+except Exception:  # noqa: BLE001
+    pb = None
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -38,12 +56,31 @@ MAX_LINES = 1500
 # ------------------------------------------------------------------ 任务
 
 
-def start_job(action: str, name: str | None = None, where: str | None = None,
-              frame: int | None = None) -> str:
+def _job_new(action: str, name: str = "") -> str:
     jid = uuid.uuid4().hex[:8]
     with JOBS_LOCK:
         JOBS[jid] = {"status": "running", "lines": [], "started": time.time(),
-                     "action": action, "name": name or ""}
+                     "action": action, "name": name}
+    return jid
+
+
+def _log(jid: str, line: str) -> None:
+    with JOBS_LOCK:
+        buf = JOBS[jid]["lines"]
+        buf.append(str(line).rstrip())
+        if len(buf) > MAX_LINES:
+            del buf[: len(buf) - MAX_LINES]
+
+
+def _finish(jid: str, ok: bool) -> None:
+    with JOBS_LOCK:
+        JOBS[jid]["status"] = "done" if ok else "failed"
+        JOBS[jid]["finished"] = time.time()
+
+
+def start_process_job(action: str, name: str | None = None,
+                      where: str | None = None, frame: int | None = None) -> str:
+    jid = _job_new(action, name or "")
 
     def worker() -> None:
         cmd = [sys.executable, str(ROOT / "studio.py"), action]
@@ -57,7 +94,6 @@ def start_job(action: str, name: str | None = None, where: str | None = None,
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         env["PYTHONUNBUFFERED"] = "1"
-
         try:
             proc = subprocess.Popen(
                 cmd, cwd=ROOT, env=env,
@@ -65,28 +101,170 @@ def start_job(action: str, name: str | None = None, where: str | None = None,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
             )
         except Exception as exc:  # noqa: BLE001
-            with JOBS_LOCK:
-                JOBS[jid]["lines"].append(f"[启动失败] {exc}")
-                JOBS[jid]["status"] = "failed"
+            _log(jid, f"[启动失败] {exc}")
+            _finish(jid, False)
             return
-
         assert proc.stdout is not None
         for line in proc.stdout:
-            with JOBS_LOCK:
-                buf = JOBS[jid]["lines"]
-                buf.append(line.rstrip())
-                if len(buf) > MAX_LINES:
-                    del buf[: len(buf) - MAX_LINES]
+            _log(jid, line)
         proc.wait()
-        with JOBS_LOCK:
-            JOBS[jid]["status"] = "done" if proc.returncode == 0 else "failed"
-            JOBS[jid]["finished"] = time.time()
+        _finish(jid, proc.returncode == 0)
 
     threading.Thread(target=worker, daemon=True).start()
     return jid
 
 
-# ------------------------------------------------------------------ 数据
+def start_callable_job(action: str, fn, name: str = "") -> str:
+    jid = _job_new(action, name)
+
+    def worker() -> None:
+        ok = False
+        try:
+            fn(jid)
+            ok = True
+        except Exception as exc:  # noqa: BLE001
+            _log(jid, f"[错误] {exc}")
+        _finish(jid, ok)
+
+    threading.Thread(target=worker, daemon=True).start()
+    return jid
+
+
+# ------------------------------------------------------------------ 素材
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "clip"
+
+
+def search_materials(q: str, min_dur: float, max_dur: float, target: float) -> list[dict]:
+    if pb is None:
+        raise RuntimeError("tools/fetch_pixabay.py 不可用")
+    key = pb.load_key()
+    opener = pb.make_opener(None)
+    candidates, total = pb.search(opener, key, q, min_dur, max_dur, target)
+    out = []
+    for _score, hit, variant in candidates:
+        videos = hit.get("videos") or {}
+        thumb = (
+            (videos.get("medium") or {}).get("thumbnail")
+            or (videos.get("small") or {}).get("thumbnail")
+            or (videos.get("tiny") or {}).get("thumbnail")
+        )
+        out.append({
+            "id": hit.get("id"),
+            "thumb": thumb,
+            "pageURL": hit.get("pageURL"),
+            "tags": hit.get("tags"),
+            "user": hit.get("user"),
+            "duration": hit.get("duration"),
+            "width": variant.get("width"),
+            "height": variant.get("height"),
+            "size_mb": round((variant.get("size") or 0) / 1e6, 1),
+            "url": variant.get("url"),
+        })
+    return out
+
+
+def fetch_thumb(url: str) -> Path:
+    """把 Pixabay 的缩略图搬到本地缓存 —— 浏览器不一定走代理，直接引 CDN 会白屏。"""
+    if not url.startswith("https://cdn.pixabay.com/"):
+        raise ValueError("只接受 pixabay CDN")
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    dest = THUMBS / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".jpg")
+    if dest.exists() and dest.stat().st_size > 1024:
+        return dest
+    opener = pb.make_opener(None)
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with opener.open(req, timeout=40) as resp:
+        dest.write_bytes(resp.read())
+    return dest
+
+
+def download_items(jid: str, items: list[dict], query: str) -> None:
+    if pb is None:
+        raise RuntimeError("tools/fetch_pixabay.py 不可用")
+    PIXABAY.mkdir(parents=True, exist_ok=True)
+    opener = pb.make_opener(None)
+    manifest_path = PIXABAY / "manifest.json"
+    manifest = []
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            manifest = []
+    known = {m.get("file") for m in manifest}
+    slug = _slug(query)
+
+    for i, it in enumerate(items, 1):
+        name = f"{slug}__{it['id']}.mp4"
+        dest = PIXABAY / name
+        if name in known or dest.exists():
+            _log(jid, f"[{i}/{len(items)}] 已存在 {name}")
+            continue
+        _log(jid, f"[{i}/{len(items)}] 下载 {name}  {it.get('width')}x{it.get('height')}  {it.get('size_mb')}MB")
+        got = pb.download(opener, it["url"], dest)
+        manifest.append({
+            "file": name, "query": query, "id": it["id"],
+            "pageURL": it.get("pageURL"), "user": it.get("user"),
+            "tags": it.get("tags"), "duration": it.get("duration"),
+            "width": it.get("width"), "height": it.get("height"), "bytes": got,
+        })
+        known.add(name)
+
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    _log(jid, "转码 1080p …")
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "normalize_clips.py")],
+        cwd=ROOT, env=env, text=True, encoding="utf-8", errors="replace",
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    for line in (proc.stdout or "").splitlines():
+        _log(jid, line)
+    if proc.returncode != 0:
+        raise RuntimeError("转码失败")
+    _log(jid, "完成")
+
+
+def library() -> dict:
+    videos = []
+    for d, rel in (
+        (PIXABAY_1080, "assets/pixabay/1080"),
+        (PUBLIC / "assets" / "backgrounds", "assets/backgrounds"),
+    ):
+        if not d.exists():
+            continue
+        for p in sorted(d.glob("*.mp4"), key=lambda x: x.stat().st_mtime, reverse=True):
+            st = p.stat()
+            if st.st_size < 1024:          # 跳过没下完的半截文件
+                continue
+            videos.append({
+                "name": p.name, "kind": "video",
+                "rel": f"{rel}/{p.name}",
+                "url": f"/media/{rel}/{p.name}",
+                "size_mb": round(st.st_size / 1e6, 1),
+                "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+            })
+    images = []
+    if AI_DIR.exists():
+        for p in sorted(AI_DIR.rglob("*.png"), key=lambda x: x.stat().st_mtime, reverse=True):
+            st = p.stat()
+            if st.st_size < 1024:
+                continue
+            rel = p.relative_to(PUBLIC).as_posix()   # assets/ai/ai_000.png
+            images.append({
+                "name": p.name, "kind": "image",
+                "rel": rel,
+                "url": f"/media/{rel}",
+                "size_mb": round(st.st_size / 1e6, 2),
+                "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+            })
+    return {"videos": videos, "images": images}
+
+
+# ------------------------------------------------------------------ 期数
 
 
 def episodes() -> list[dict]:
@@ -95,23 +273,18 @@ def episodes() -> list[dict]:
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
             scenes = data.get("scenes", [])
-            if not scenes and ("text" in data or "reference" in data):
-                items.append({"name": p.stem, "title": "（旧格式单页）" + p.stem,
+            if not scenes:
+                items.append({"name": p.stem, "title": "（旧格式）" + p.stem,
                               "scenes": 0, "seconds": 0})
                 continue
-            title = next(
-                (s.get("title") for s in scenes if s.get("kind") == "title"), ""
-            ) or p.stem
+            title = next((s.get("title") for s in scenes if s.get("kind") == "title"), "") or p.stem
             frames = sum(int(s.get("durationInFrames", 0)) for s in scenes)
             items.append({
-                "name": p.stem,
-                "title": title,
-                "scenes": len(scenes),
+                "name": p.stem, "title": title, "scenes": len(scenes),
                 "seconds": round(max(0, frames - max(0, len(scenes) - 1) * 14) / 30, 1),
             })
         except Exception as exc:  # noqa: BLE001
-            items.append({"name": p.stem, "title": f"(解析失败: {exc})",
-                          "scenes": 0, "seconds": 0})
+            items.append({"name": p.stem, "title": f"(解析失败: {exc})", "scenes": 0, "seconds": 0})
     return items
 
 
@@ -119,11 +292,8 @@ def videos() -> list[dict]:
     out = []
     for p in sorted(OUT.glob("*.mp4"), key=lambda x: x.stat().st_mtime, reverse=True):
         st = p.stat()
-        out.append({
-            "name": p.name,
-            "size_mb": round(st.st_size / 1e6, 1),
-            "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
-        })
+        out.append({"name": p.name, "size_mb": round(st.st_size / 1e6, 1),
+                    "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime))})
     return out
 
 
@@ -134,16 +304,21 @@ def safe_name(name: str) -> str:
     return name
 
 
+def safe_rel(rel: str) -> str:
+    rel = unquote(rel)
+    if ".." in rel or rel.startswith(("/", "\\")):
+        raise ValueError("非法路径")
+    return rel
+
+
 # ------------------------------------------------------------------ HTTP
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SermonStudio/1.0"
+    server_version = "SermonStudio/2.0"
 
-    def log_message(self, fmt, *args):  # 安静点
+    def log_message(self, fmt, *args):
         pass
-
-    # ---------- 工具
 
     def _json(self, obj, code: int = 200) -> None:
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -156,21 +331,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if not length:
-            return {}
-        return json.loads(self.rfile.read(length).decode("utf-8"))
+        return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
 
     def _file(self, path: Path) -> None:
         if not path.exists() or not path.is_file():
-            self._json({"error": "not found"}, 404)
-            return
+            return self._json({"error": "not found"}, 404)
         ctype = {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",
-            ".png": "image/png",
-            ".mp4": "video/mp4",
-            ".json": "application/json; charset=utf-8",
+            ".png": "image/png", ".jpg": "image/jpeg",
+            ".mp4": "video/mp4", ".json": "application/json; charset=utf-8",
         }.get(path.suffix, "application/octet-stream")
         data = path.read_bytes()
         self.send_response(200)
@@ -183,16 +354,38 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- GET
 
     def do_GET(self) -> None:  # noqa: N802
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path, qs = parsed.path, parse_qs(parsed.query)
         try:
             if path in ("/", "/index.html"):
                 return self._file(STATIC / "index.html")
             if path.startswith("/static/"):
-                rel = safe_asset(path[len("/static/"):])
-                return self._file(STATIC / rel)
+                return self._file(STATIC / safe_rel(path[len("/static/"):]))
             if path.startswith("/files/"):
-                rel = safe_asset(path[len("/files/"):], allow_dirs=False)
-                return self._file(OUT / rel)
+                return self._file(OUT / safe_rel(path[len("/files/"):]))
+            if path.startswith("/media/"):
+                return self._file(PUBLIC / safe_rel(path[len("/media/"):]))
+            if path.startswith("/assets/"):          # 旧路径，留作兼容
+                return self._file(PUBLIC / safe_rel(path[len("/assets/"):]))
+
+            if path == "/thumb":
+                u = unquote((qs.get("u") or [""])[0])
+                if not u:
+                    return self._json({"error": "缺少 u"}, 400)
+                return self._file(fetch_thumb(u))
+            if path == "/api/search":
+                q = (qs.get("q") or [""])[0].strip()
+                if not q:
+                    return self._json({"error": "缺少关键词"}, 400)
+                items = search_materials(
+                    q,
+                    float((qs.get("min_dur") or ["5"])[0]),
+                    float((qs.get("max_dur") or ["30"])[0]),
+                    float((qs.get("target") or ["10"])[0]),
+                )
+                return self._json({"query": q, "items": items})
+            if path == "/api/library":
+                return self._json(library())
             if path == "/api/episodes":
                 return self._json(episodes())
             if path.startswith("/api/episode/"):
@@ -202,9 +395,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "不存在"}, 404)
                 return self._json(json.loads(p.read_text(encoding="utf-8")))
             if path.startswith("/api/job/"):
-                jid = path[len("/api/job/"):]
                 with JOBS_LOCK:
-                    job = JOBS.get(jid)
+                    job = JOBS.get(path[len("/api/job/"):])
                     if not job:
                         return self._json({"error": "no job"}, 404)
                     return self._json(job)
@@ -235,20 +427,34 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self._body()
 
+            if path == "/api/download":
+                items = body.get("items") or []
+                query = body.get("query") or "clip"
+                if not items:
+                    return self._json({"error": "没有选中素材"}, 400)
+                jid = start_callable_job("download", lambda j: download_items(j, items, query))
+                return self._json({"job": jid})
+
+            if path == "/api/gen":
+                prompts = [p for p in (body.get("prompts") or []) if str(p).strip()]
+                if not prompts:
+                    return self._json({"error": "没有提示词"}, 400)
+                KERNEL_DIR.mkdir(parents=True, exist_ok=True)
+                (KERNEL_DIR / "prompts.json").write_text(
+                    json.dumps(prompts, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                jid = start_process_job("gen")
+                return self._json({"job": jid})
+
             if path == "/api/job":
                 action = body.get("action", "")
                 if action not in ("fetch", "gen", "render", "all", "status", "preview"):
                     return self._json({"error": "未知操作"}, 400)
-                jid = start_job(
-                    action,
-                    body.get("name") or None,
-                    body.get("where"),
-                    body.get("frame"),
-                )
+                jid = start_process_job(action, body.get("name") or None,
+                                        body.get("where"), body.get("frame"))
                 return self._json({"job": jid})
 
-            if path.startswith("/api/open/"):
-                # 打开成片所在文件夹
+            if path == "/api/open":
                 if os.name == "nt":
                     os.startfile(str(OUT))  # type: ignore[attr-defined]
                 return self._json({"ok": True})
@@ -256,13 +462,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "not found"}, 404)
         except Exception as exc:  # noqa: BLE001
             return self._json({"error": str(exc)}, 500)
-
-
-def safe_asset(rel: str, allow_dirs: bool = True) -> str:
-    rel = unquote(rel)
-    if ".." in rel or rel.startswith("/") or rel.startswith("\\"):
-        raise ValueError("非法路径")
-    return rel
 
 
 def free_port(start: int = 8975) -> int:
@@ -283,7 +482,7 @@ def main() -> None:
     port = free_port()
     url = f"http://127.0.0.1:{port}/"
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"\n  sermon-studio 已启动：{url}")
+    print(f"\n  sermon-studio 素材工作台：{url}")
     print("  关闭这个窗口即可停止。\n")
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
