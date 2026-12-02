@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 00:30:05",
+ "generated_at": "2026-12-03 01:14:20",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -171,6 +171,18 @@
    "query": "sky"
   },
   {
+   "md5": "6db174dc90803f24e81508cf990abe11",
+   "size": 4735217,
+   "file": "clouds_sky__10117656.mp4",
+   "kind": "video",
+   "provider": "pexels",
+   "title": "Time Lapse of Sky at Sunset",
+   "author": "Raj Kumar  Lamichhane",
+   "page": "https://www.pexels.com/video/time-lapse-of-sky-at-sunset-10117656/",
+   "license": "Pexels License",
+   "query": "clouds sky"
+  },
+  {
    "md5": "8dec6463046ad23c2ae86827ca0eb4a4",
    "size": 4126030,
    "file": "clouds_sky__33723664.mp4",
@@ -179,6 +191,18 @@
    "title": "Dynamic Clouds Timelapse in Bright Blue Sky",
    "author": "Larkkid Dung",
    "page": "https://www.pexels.com/video/dynamic-clouds-timelapse-in-bright-blue-sky-33723664/",
+   "license": "Pexels License",
+   "query": "clouds sky"
+  },
+  {
+   "md5": "4aaf7b7b7915f3c112d5ac6377c88d1c",
+   "size": 3817608,
+   "file": "clouds_sky__33767529.mp4",
+   "kind": "video",
+   "provider": "pexels",
+   "title": "Fluffy Cumulus Clouds in Blue Sky",
+   "author": "Larkkid Dung",
+   "page": "https://www.pexels.com/video/fluffy-cumulus-clouds-in-blue-sky-33767529/",
    "license": "Pexels License",
    "query": "clouds sky"
   },
@@ -203,18 +227,6 @@
    "title": "Dramatic Clouds Against Blue Sky",
    "author": "Raj  Bala",
    "page": "https://www.pexels.com/video/dramatic-clouds-against-blue-sky-32009450/",
-   "license": "Pexels License",
-   "query": "sky"
-  },
-  {
-   "md5": "d41d8cd98f00b204e9800998ecf8427e",
-   "size": 0,
-   "file": "sky__38697718.mp4",
-   "kind": "video",
-   "provider": "pexels",
-   "title": "Scenic Sunset View Over City River Skyline",
-   "author": "murod lens",
-   "page": "https://www.pexels.com/video/scenic-sunset-view-over-city-river-skyline-38697718/",
    "license": "Pexels License",
    "query": "sky"
   },

@@ -282,7 +282,7 @@ def source_status() -> dict:
             "keyFile": "",
             "env": "",
             "docs": "https://www.pexels.com/license/",
-            "note": "无需 API key · 每次搜索要用浏览器打开约 10~20 秒",
+            "note": "无需 API key · 浏览器翻 4 页，约 30~60 秒",
         },
     }
 

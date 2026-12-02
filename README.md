@@ -205,6 +205,12 @@ python tools/fetch_pexels.py --episode episodes/demo_sermon.json -n 2
 - Pexels 的网页和 CDN 都要求代理能连上 `pexels.com`。某些代理节点会单独卡掉
   Pexels（Google / Pixabay 正常但 Pexels 超时），这时搜索会提示
   「Pexels 打不开」，换个节点重试即可。
+- CloakBrowser 许可证放在 `tools/cloakbrowser_key.txt`（已 gitignore），或用环境变量
+  `CLOAKBROWSER_LICENSE_KEY`。没有许可证也能跑，但免费档容易撞会话上限；
+  有证后单会话稳定，且 `search()` 结束会正常 `browser.close()` 释放。
+- Pexels 会把关键词**重排**（`clouds sky` → `sky clouds`）。直接拿原词拼 `?page=2`
+  会被 301 丢参数、永远拿到第 1 页。下载器现在先读页面的 canonical 地址，
+  再用它翻页，4 页约 40 秒、能出 60+ 条横屏素材。
 
 中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
 

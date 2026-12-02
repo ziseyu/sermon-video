@@ -68,6 +68,11 @@
   只记日志并继续，不再整批中断。
 - **搜索翻页**：Pixabay 3 页 ×50、Coverr 50×2、Pexels 4 页；第 2 页起请求失败时
   保留已拿到的结果，不让整个搜索报 500。Pexels 打不开时返回「换代理节点」提示。
+- **Pexels 翻页必须用 canonical 地址**：站点会把关键词重排（clouds sky → sky clouds），
+  拿原词拼 `?page=2` 会被 301 丢掉 page，永远只返回第 1 页（之前「结果少」的真相）。
+  现在第 1 页解析 `<link rel="canonical">`，再用它拼 `&page=N`；外加 `orientation=landscape`。
+- **CloakBrowser 许可证**：`tools/cloakbrowser_key.txt`（gitignore）或
+  `CLOAKBROWSER_LICENSE_KEY`，`launch(license_key=...)` 传入。
 - **素材来源/署名**：`tools/credits.py` 扫 `public/assets`，对照三源 manifest 生成
   `out/CREDITS.md` 和 `public/assets/credits.json`（MD5 → 来源）。`/api/library` 每条都带
   `credit` 字段，卡片底部显示「网站 · 作者 · 原页」。`GET /api/credits` 返回摘要 + markdown，

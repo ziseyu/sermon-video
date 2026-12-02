@@ -49,14 +49,19 @@ import http_download
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "public" / "assets" / "pexels"
 MANIFEST = ASSETS / "manifest.json"
+LICENSE_FILE = ROOT / "tools" / "cloakbrowser_key.txt"
 BASE = "https://www.pexels.com"
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 )
 NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+CANONICAL_RE = re.compile(
+    r'<link[^>]*(?:rel="canonical"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*rel="canonical")',
+    re.I,
+)
 ALLOWED_MEDIA_HOSTS = {"videos.pexels.com", "images.pexels.com"}
-RATE_LIMIT_SEC = 1.5
+RATE_LIMIT_SEC = 4.0
 MAX_PAGES = 10          # 每个关键词最多翻这么多页，别把 300 页全爬了
 MIN_WIDTH = 1280        # 横屏短视频至少这个宽度，太小做背景糊
 
@@ -77,7 +82,30 @@ def safe_id(value: str) -> str:
 
 def page_url(query: str, page: int, kind: str = "video") -> str:
     path = "search/videos" if kind == "video" else "search"
-    return f"{BASE}/{path}/{urllib.parse.quote(query)}/?page={page}"
+    return f"{BASE}/{path}/{urllib.parse.quote(query)}/?page={page}&orientation=landscape"
+
+
+def canonical_base(html: str, fallback: str) -> str:
+    """取页面的 canonical 搜索地址，并保留横屏筛选。
+
+    Pexels 会把关键词归一化（clouds sky → sky clouds）。直接请求原词的第 2 页，
+    会被 301 到规范地址、page 参数丢掉，永远只拿到第 1 页；所以先用第 1 页
+    返回的 canonical 作为后续翻页的基地址。
+    """
+    match = CANONICAL_RE.search(html)
+    url = (match.group(1) or match.group(2)) if match else fallback
+    parts = urllib.parse.urlsplit(url)
+    query = dict(urllib.parse.parse_qsl(parts.query))
+    query["orientation"] = "landscape"
+    query.pop("page", None)
+    return urllib.parse.urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(query), "")
+    )
+
+
+def page_of(base: str, page: int) -> str:
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}page={page}"
 
 
 def make_opener(proxy: str | None = None):
@@ -101,6 +129,24 @@ def engine_available() -> bool:
         return False
 
 
+def cloak_license() -> str | None:
+    """CloakBrowser 许可证：优先环境变量，其次 tools/cloakbrowser_key.txt。
+
+    文件已 gitignore。有许可证后会话上限/关闭策略按账号走，没有也能跑但容易撞限。
+    """
+    import os
+
+    key = (os.environ.get("CLOAKBROWSER_LICENSE_KEY") or "").strip()
+    if key:
+        return key
+    if LICENSE_FILE.exists():
+        for line in LICENSE_FILE.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return line
+    return None
+
+
 def key_configured() -> bool:
     """Pexels 不需要 key，但需要浏览器；这里给工作台一个统一的状态入口。"""
     return engine_available()
@@ -121,7 +167,11 @@ class _Browser:
                 from cloakbrowser import launch
             except ImportError as exc:  # noqa: BLE001
                 raise RuntimeError("缺少 cloakbrowser：pip install cloakbrowser") from exc
-            self.browser = launch(headless=headless, proxy=proxy)
+            kwargs = {"headless": headless, "proxy": proxy}
+            lic = cloak_license()
+            if lic:
+                kwargs["license_key"] = lic
+            self.browser = launch(**kwargs)
         elif engine == "chrome":
             try:
                 from playwright.sync_api import sync_playwright
@@ -353,9 +403,26 @@ def search(
 
 def _search_with(browser: _Browser, query: str, max_width: int, pages: int) -> list[dict]:
     rows: list[dict] = []
+    base = page_url(query, 1, "video")
     for page in range(1, max(1, pages) + 1):
-        html = html_via_browser(browser, page_url(query, page, "video"))
-        data = parse_initial_data(html)
+        data = None
+        last: Exception | None = None
+        url = base if page == 1 else page_of(base, page)
+        for _attempt in range(2):
+            try:
+                html = html_via_browser(browser, url)
+                data = parse_initial_data(html)
+                if page == 1:
+                    base = canonical_base(html, base)
+                break
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                time.sleep(5)
+        if data is None:
+            # 代理抖动时个别页会超时：第 2 页起跳过，别让整次搜索白跑
+            if rows:
+                continue
+            raise last
         rows.extend(items_from_data(data, max_width))
         total_pages = int((data.get("pagination") or {}).get("total_pages") or 1)
         if page >= min(total_pages, MAX_PAGES):
