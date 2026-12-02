@@ -7,7 +7,7 @@
 - [x] `VerseSlide` 单页经文模板
 - [x] `SermonVideo` 多场景成片（标题页 + 经文页，交叉淡入转场）
 - [x] 三种背景：程序化 CSS / 视频素材 / 图片（Ken Burns）
-- [x] Pixabay / Coverr 双素材源下载器（key 各自配置）
+- [x] Pixabay / Coverr / Pexels 三素材源下载器（Pexels 无需 key）
 - [ ] 配音（用户已有代码，待接入）
 - [ ] Kaggle FLUX/SDXL 补图
 - [ ] 竖屏 9:16
@@ -149,17 +149,43 @@ Coverr 搜索固定请求 16:9 横屏、`urls=true`，并只接受
 
 下载完**必须规整**（素材常给 4K，直接渲染又慢又容易 OOM）：
 
+### Pexels
+
+Pexels 不需要 API key。它的搜索页在 Cloudflare 挑战之后，普通 HTTP 拿不到，
+所以下载器用**真实浏览器**渲染搜索页，再从媒体 CDN 直下（CDN 不受保护）。
+浏览器优先用本机已装的 CloakBrowser（免费档 1 个并发会话，串行），
+没有就退回 Playwright + 本机 Chrome。
+
 ```bash
-python tools/normalize_clips.py                 # 两个源都处理
-python tools/normalize_clips.py --provider coverr
+# 每个关键词下 3 条
+python tools/fetch_pexels.py "clouds sky" "sunlight rays" -n 3
+
+# 只看会下什么
+python tools/fetch_pexels.py "candle flame" --dry-run
+
+# 只取 provider=pexels 的场景
+python tools/fetch_pexels.py --episode episodes/demo_sermon.json -n 2
+```
+
+- 只收横屏、宽度 ≥1280、默认挑 ≤1920 的最宽档，下载后统一转 1080p。
+- 素材授权 Pexels License，可免费商用、不强制署名；抓网页与官方 ToS 有冲突，
+  建议自用、低频。详见 `tools/pexels-说明.md`。
+- 工作台里每次 Pexels 搜索要开浏览器，约 10~20 秒，属正常现象。
+
+中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
+
+下载完**必须规整**（素材常给 4K，直接渲染又慢又容易 OOM）：
+
+```bash
+python tools/normalize_clips.py                 # 所有源都处理
+python tools/normalize_clips.py --provider pexels
 ```
 
 统一转成 1920×1080 / 30fps / 无音轨 / faststart，分别输出到
-`public/assets/pixabay/1080/` 和 `public/assets/coverr/1080/`，
-episode JSON 里引用对应子目录。
+`public/assets/<source>/1080/`，episode JSON 里引用对应子目录。
 
 GitHub Actions 需要两个仓库 Secret：`PIXABAY_KEY`、`COVERR_KEY`。
-没有 Coverr 场景时可以不配 `COVERR_KEY`，下载步骤会自动跳过。
+Pexels 不需要 Secret，但 CI 里没有 CloakBrowser，因此云端不会自动抓 Pexels。
 
 ## 目录
 

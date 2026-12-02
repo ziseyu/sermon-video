@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-把 Pixabay / Coverr 下载的素材统一成 1920x1080 / 30fps / 无音轨 / faststart。
+把 Pixabay / Coverr / Pexels 下载的素材统一成 1920x1080 / 30fps / 无音轨 / faststart。
 
 为什么要做：4K 素材在 Remotion 里解码又慢又吃内存（本机容易 OOM），
 统一到 1080p 后体积小一半以上，渲染稳得多。
@@ -9,6 +9,7 @@
 用法：
     python tools/normalize_clips.py
     python tools/normalize_clips.py --provider coverr
+    python tools/normalize_clips.py --provider pexels
     python tools/normalize_clips.py --crf 22 --force
     python tools/normalize_clips.py --ffmpeg "C:/path/to/ffmpeg.exe"
 """
@@ -27,6 +28,7 @@ ASSETS = ROOT / "public" / "assets"
 PROVIDERS = {
     "pixabay": ASSETS / "pixabay",
     "coverr": ASSETS / "coverr",
+    "pexels": ASSETS / "pexels",
 }
 
 
@@ -50,7 +52,7 @@ def main() -> None:
     ap.add_argument("--force", action="store_true", help="已存在也重转")
     ap.add_argument(
         "--provider",
-        choices=["all", "pixabay", "coverr"],
+        choices=["all", "pixabay", "coverr", "pexels"],
         default="all",
         help="只处理某个素材源（默认全部）",
     )
@@ -102,12 +104,13 @@ def main() -> None:
             done += 1
 
     if not found:
-        sys.exit("没有素材，请先运行 fetch_pixabay.py 或 fetch_coverr.py")
+        sys.exit("没有素材，请先运行 fetch_pixabay.py / fetch_coverr.py / fetch_pexels.py")
 
     print(f"\n完成 {done} / 跳过 {skipped} / 失败 {failed}")
     print("episode JSON 里用相对 public/ 的路径，例如：")
     print('  "src": "assets/pixabay/1080/clouds_sky__169951.mp4"')
     print('  "src": "assets/coverr/1080/clouds_sky__abc123.mp4"')
+    print('  "src": "assets/pexels/1080/clouds_sky__34321791.mp4"')
 
 
 if __name__ == "__main__":

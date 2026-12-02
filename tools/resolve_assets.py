@@ -33,6 +33,7 @@ ASSETS = PUBLIC / "assets"
 PROVIDER_DIRS = {
     "pixabay": ASSETS / "pixabay",
     "coverr": ASSETS / "coverr",
+    "pexels": ASSETS / "pexels",
 }
 
 

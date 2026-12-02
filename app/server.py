@@ -40,6 +40,8 @@ PIXABAY = PUBLIC / "assets" / "pixabay"
 PIXABAY_1080 = PIXABAY / "1080"
 COVERR = PUBLIC / "assets" / "coverr"
 COVERR_1080 = COVERR / "1080"
+PEXELS = PUBLIC / "assets" / "pexels"
+PEXELS_1080 = PEXELS / "1080"
 AI_DIR = PUBLIC / "assets" / "ai"
 THUMBS = OUT / "thumbs"
 KERNEL_DIR = ROOT / "kaggle" / "imagegen"
@@ -53,6 +55,10 @@ try:
     import fetch_coverr as cr  # noqa: E402
 except Exception:  # noqa: BLE001
     cr = None
+try:
+    import fetch_pexels as px  # noqa: E402
+except Exception:  # noqa: BLE001
+    px = None
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -174,12 +180,25 @@ def search_materials(
     if provider == "coverr":
         if cr is None:
             raise RuntimeError("tools/fetch_coverr.py 不可用")
-        key = cr.read_key()
+        key = cr.read_key()          # 没配 key 时抛带指引的 RuntimeError
         opener = cr.make_opener(None)
         candidates, _total = cr.search(
             opener, key, q, min_dur, max_dur, target
         )
         return [cr.item_from_hit(hit) for _score, hit in candidates]
+
+    if provider == "pexels":
+        if px is None:
+            raise RuntimeError("tools/fetch_pexels.py 不可用")
+        if not px.key_configured():
+            raise RuntimeError(
+                "缺少浏览器依赖：pip install cloakbrowser（推荐）或 pip install playwright"
+            )
+        # 搜索页缓慢（真实浏览器 ~10s/页），默认翻 2 页凑够横屏素材
+        return px.search(
+            q, max_width=1920, pages=2,
+            min_dur=min_dur, max_dur=max_dur, target=target,
+        )
 
     if provider != "pixabay":
         raise RuntimeError("未知素材源")
@@ -232,6 +251,14 @@ def source_status() -> dict:
             "env": "COVERR_KEY",
             "docs": "https://api.coverr.co/docs/",
         },
+        "pexels": {
+            "label": "Pexels",
+            "configured": ready(px),       # 不需要 key，只要浏览器依赖在
+            "keyFile": "",
+            "env": "",
+            "docs": "https://www.pexels.com/license/",
+            "note": "无需 API key · 每次搜索要用浏览器打开约 10~20 秒",
+        },
     }
 
 
@@ -239,9 +266,9 @@ def fetch_thumb(url: str) -> Path:
     """把远程缩略图搬到本地缓存，浏览器有没有挂代理都能看到。"""
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in {
-        "cdn.pixabay.com", "storage.coverr.co",
+        "cdn.pixabay.com", "storage.coverr.co", "images.pexels.com",
     }:
-        raise ValueError("只接受 Pixabay / Coverr 缩略图 CDN")
+        raise ValueError("只接受 Pixabay / Coverr / Pexels 缩略图 CDN")
     THUMBS.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha1(url.encode()).hexdigest()[:20]
     for suffix in (".jpg", ".png", ".webp"):
@@ -267,8 +294,8 @@ def download_items(
     query: str,
     provider: str = "pixabay",
 ) -> None:
-    module = pb if provider == "pixabay" else cr if provider == "coverr" else None
-    directory = PIXABAY if provider == "pixabay" else COVERR if provider == "coverr" else None
+    module = {"pixabay": pb, "coverr": cr, "pexels": px}.get(provider)
+    directory = {"pixabay": PIXABAY, "coverr": COVERR, "pexels": PEXELS}.get(provider)
     if module is None or directory is None:
         raise RuntimeError("未知素材源")
     directory.mkdir(parents=True, exist_ok=True)
@@ -331,6 +358,7 @@ def library() -> dict:
     for d, rel in (
         (PIXABAY_1080, "assets/pixabay/1080"),
         (COVERR_1080, "assets/coverr/1080"),
+        (PEXELS_1080, "assets/pexels/1080"),
         (PUBLIC / "assets" / "backgrounds", "assets/backgrounds"),
     ):
         if not d.exists():
@@ -487,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not q:
                     return self._json({"error": "缺少关键词"}, 400)
                 provider = (qs.get("provider") or ["pixabay"])[0].strip().lower()
-                if provider not in ("pixabay", "coverr"):
+                if provider not in ("pixabay", "coverr", "pexels"):
                     return self._json({"error": "未知素材源"}, 400)
                 try:
                     items = search_materials(
@@ -567,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
                 provider = str(body.get("provider") or "pixabay").lower()
                 if not items:
                     return self._json({"error": "没有选中素材"}, 400)
-                if provider not in ("pixabay", "coverr"):
+                if provider not in ("pixabay", "coverr", "pexels"):
                     return self._json({"error": "未知素材源"}, 400)
                 jid = start_callable_job(
                     "download",

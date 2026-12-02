@@ -14,7 +14,7 @@ const state = {
 };
 
 const $ = (s) => document.querySelector(s);
-const PROVIDER_NAMES = { pixabay: 'Pixabay', coverr: 'Coverr' };
+const PROVIDER_NAMES = { pixabay: 'Pixabay', coverr: 'Coverr', pexels: 'Pexels' };
 const providerName = (p) => PROVIDER_NAMES[p] || p || '素材源';
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -62,8 +62,12 @@ function updateSourceUI(reset = false) {
   const name = providerName(state.provider);
   const missing = info && info.configured === false;
   hint.classList.toggle('warn', Boolean(missing));
-  if (missing) {
+  if (missing && state.provider === 'pexels') {
+    hint.textContent = 'Pexels 需要浏览器依赖 · pip install cloakbrowser';
+  } else if (missing) {
     hint.textContent = `${name} API key 未配置 · 填 ${info.keyFile} 或设 ${info.env}`;
+  } else if (state.provider === 'pexels') {
+    hint.textContent = 'Pexels 免费视频 · 无需 key · 搜索要开浏览器，约 10~20 秒';
   } else if (state.provider === 'coverr') {
     hint.textContent = info?.configured
       ? 'Coverr 免费视频 · 横屏 · API key 已配置'
@@ -604,7 +608,7 @@ function renderScene(scene, i) {
 
   if (scene.background?.kind !== 'ambient' && scene.background?.query !== undefined) {
     const prov = el('select');
-    for (const p of ['pixabay', 'coverr']) {
+    for (const p of ['pixabay', 'coverr', 'pexels']) {
       const o = el('option', '', providerName(p));
       o.value = p;
       if ((scene.background.provider || 'pixabay') === p) o.selected = true;

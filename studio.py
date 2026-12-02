@@ -162,11 +162,28 @@ def cmd_new(args: argparse.Namespace) -> None:
 
 def cmd_fetch(args: argparse.Namespace) -> None:
     ep = episode_path(args.episode)
-    print(f"\n[1/3] 下载 Pixabay 素材 → {ep.name}")
-    run([sys.executable, "tools/fetch_pixabay.py", "--episode", str(ep), "-n", str(args.count)])
-    print(f"\n[2/3] 下载 Coverr 素材 → {ep.name}")
-    run([sys.executable, "tools/fetch_coverr.py", "--episode", str(ep), "-n", str(args.count)])
-    print("\n[3/3] 转码 1080p")
+    source = getattr(args, "source", "pixabay")
+    # 每个源单独跑，一个源缺 key / 被墙不影响其他源
+    fetchers = [
+        ("pixabay", "fetch_pixabay.py", "Pixabay"),
+        ("coverr", "fetch_coverr.py", "Coverr"),
+        ("pexels", "fetch_pexels.py", "Pexels"),
+    ]
+    if source == "both":
+        selected = [f for f in fetchers if f[0] in ("pixabay", "coverr")]
+    elif source == "all":
+        selected = fetchers
+    else:
+        selected = [f for f in fetchers if f[0] == source]
+
+    total = len(selected) + 1
+    for i, (_key, script, label) in enumerate(selected, 1):
+        print(f"\n[{i}/{total}] 下载 {label} 素材 → {ep.name}")
+        run(
+            [sys.executable, f"tools/{script}", "--episode", str(ep), "-n", str(args.count)],
+            check=False,
+        )
+    print(f"\n[{total}/{total}] 转码 1080p")
     run([sys.executable, "tools/normalize_clips.py"])
 
 
@@ -409,6 +426,12 @@ def main() -> None:
     p = sub.add_parser("fetch", help="下载并转码素材")
     p.add_argument("episode")
     p.add_argument("-n", "--count", type=int, default=2)
+    p.add_argument(
+        "--source",
+        choices=["pixabay", "coverr", "pexels", "both", "all"],
+        default="pixabay",
+        help="素材源：pixabay（默认）/ coverr / pexels / both=Pixabay+Coverr / all=全部",
+    )
     p.set_defaults(func=cmd_fetch)
 
     p = sub.add_parser("gen", help="Kaggle 出图")
@@ -424,6 +447,11 @@ def main() -> None:
     p = sub.add_parser("all", help="fetch + render")
     p.add_argument("episode")
     p.add_argument("-n", "--count", type=int, default=2)
+    p.add_argument(
+        "--source",
+        choices=["pixabay", "coverr", "pexels", "both", "all"],
+        default="pixabay",
+    )
     p.add_argument("--where", choices=["github", "local"], default="github")
     p.add_argument("--concurrency", type=int, default=0)
     p.add_argument("--yes", action="store_true")
