@@ -62,6 +62,11 @@
 - 开发工具 `tools/shot_ui.py`：Playwright 无头截图三个标签页 + 走一遍搜索流程，
   用来肉眼验收界面。Chrome 自带的 `--headless --screenshot` 在这台机器上会挂住，
   用 Playwright（`PLAYWRIGHT_BROWSERS_PATH=D:/Apps/ms-playwright`）才稳。
+- **素材来源/署名**：`tools/credits.py` 扫 `public/assets`，对照三源 manifest 生成
+  `out/CREDITS.md` 和 `public/assets/credits.json`（MD5 → 来源）。`/api/library` 每条都带
+  `credit` 字段，卡片底部显示「网站 · 作者 · 原页」。`GET /api/credits` 返回摘要 + markdown，
+  `GET /api/credits.md` 直接下附件。
+  一刻相册上传会丢元数据/改名，所以认领走 **MD5**：`python tools/credits.py --scan <目录>`。
 
 ### 已知没做的
 

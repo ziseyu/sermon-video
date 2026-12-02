@@ -59,6 +59,10 @@ try:
     import fetch_pexels as px  # noqa: E402
 except Exception:  # noqa: BLE001
     px = None
+try:
+    import credits as credits_mod  # noqa: E402
+except Exception:  # noqa: BLE001
+    credits_mod = None
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -371,7 +375,31 @@ def download_items(
     _log(jid, "完成")
 
 
+def _credit_map() -> dict[str, dict]:
+    """文件名 → 来源信息，给素材库每个卡片挂署名。"""
+    if credits_mod is None:
+        return {}
+    try:
+        return {r["file"]: r for r in credits_mod.collect()}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def write_credits() -> tuple[Path, list[dict]]:
+    """生成 out/CREDITS.md 并刷新 MD5 登记簿，返回 (路径, 记录)。"""
+    if credits_mod is None:
+        raise RuntimeError("tools/credits.py 不可用")
+    records = credits_mod.collect()
+    text = credits_mod.render_markdown(records)
+    dest = OUT / "CREDITS.md"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(text, encoding="utf-8")
+    credits_mod.update_registry(records)
+    return dest, records
+
+
 def library() -> dict:
+    credits = _credit_map()
     videos = []
     for d, rel in (
         (PIXABAY_1080, "assets/pixabay/1080"),
@@ -391,6 +419,7 @@ def library() -> dict:
                 "url": f"/media/{rel}/{p.name}",
                 "size_mb": round(st.st_size / 1e6, 1),
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+                "credit": credits.get(p.name) or {},
             })
     images = []
     if AI_DIR.exists():
@@ -405,6 +434,7 @@ def library() -> dict:
                 "url": f"/media/{rel}",
                 "size_mb": round(st.st_size / 1e6, 2),
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+                "credit": credits.get(p.name) or {},
             })
     return {"videos": videos, "images": images}
 
@@ -478,13 +508,14 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
 
-    def _file(self, path: Path) -> None:
+    def _file(self, path: Path, download_name: str | None = None) -> None:
         if not path.exists() or not path.is_file():
             return self._json({"error": "not found"}, 404)
         ctype = {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",
+            ".md": "text/markdown; charset=utf-8",
             ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
             ".mp4": "video/mp4", ".json": "application/json; charset=utf-8",
         }.get(path.suffix, "application/octet-stream")
@@ -493,6 +524,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if download_name:
+            self.send_header(
+                "Content-Disposition", f'attachment; filename="{download_name}"'
+            )
         self.end_headers()
         self.wfile.write(data)
 
@@ -552,6 +587,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(source_status())
             if path == "/api/yikedrive":
                 return self._json(YIKE_INFO or {"started": False, "url": ""})
+            if path == "/api/credits":
+                dest, records = write_credits()
+                return self._json({
+                    "summary": credits_mod.summary(records) if credits_mod else "",
+                    "count": len(records),
+                    "markdown": dest.read_text(encoding="utf-8"),
+                })
+            if path == "/api/credits.md":
+                dest, _records = write_credits()
+                return self._file(dest, download_name="CREDITS.md")
             if path == "/api/library":
                 return self._json(library())
             if path == "/api/episodes":

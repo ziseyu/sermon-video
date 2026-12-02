@@ -14,7 +14,10 @@ const state = {
 };
 
 const $ = (s) => document.querySelector(s);
-const PROVIDER_NAMES = { pixabay: 'Pixabay', coverr: 'Coverr', pexels: 'Pexels' };
+const PROVIDER_NAMES = {
+  pixabay: 'Pixabay', coverr: 'Coverr', pexels: 'Pexels',
+  ai: 'AI 生成', unknown: '来源未知',
+};
 const providerName = (p) => PROVIDER_NAMES[p] || p || '素材源';
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -252,6 +255,26 @@ function renderLibrary(sel, videos, images) {
     const meta = el('div', 'meta');
     meta.appendChild(el('div', 'title', it.name));
     meta.appendChild(el('div', '', `${it.size_mb}MB · ${it.mtime}`));
+
+    // 来源：网站 · 作者 · 原始页面（方便以后声明授权）
+    const credit = it.credit || {};
+    const srcRow = el('div', 'credit');
+    const provider = credit.provider || 'unknown';
+    srcRow.appendChild(el('span', 'credit-src' + (provider === 'unknown' ? ' warn' : ''),
+      providerName(provider)));
+    if (credit.author && credit.author !== providerName(provider)) {
+      srcRow.appendChild(el('span', '', '· ' + credit.author));
+    }
+    if (credit.page) {
+      const a = el('a', '', '原页');
+      a.href = credit.page;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      a.onclick = (ev) => ev.stopPropagation();
+      srcRow.appendChild(a);
+    }
+    if (credit.license) srcRow.title = '授权：' + credit.license;
+    meta.appendChild(srcRow);
     card.appendChild(meta);
     card.onclick = () => window.open(it.url, '_blank');
     box.appendChild(card);

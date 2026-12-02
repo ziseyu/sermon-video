@@ -179,6 +179,28 @@ main { flex: 1; min-height: 0; position: relative; }
   text-overflow: ellipsis;
 }
 
+/* 来源行：网站 · 作者 · 原页 */
+.card .meta .credit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card .meta .credit .credit-src { color: var(--gold); }
+.card .meta .credit .credit-src.warn { color: var(--err); }
+
+.card .meta .credit a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.card .meta .credit a:hover { color: var(--ink); }
+
 .card .check {
   position: absolute;
   top: 8px;
