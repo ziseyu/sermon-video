@@ -362,6 +362,15 @@ def update_registry(records: list[dict]) -> Path:
             "duration": rec.get("duration"),
             "id": rec.get("id"),
         })
+    seen = {str(i.get("md5") or "").lower() for i in items}
+    for old in _load_registry().get("items") or []:
+        md5 = str(old.get("md5") or "").lower()
+        if not md5 or md5 in seen:
+            continue
+        if str(old.get("provider") or "") in ("", "unknown"):
+            continue
+        seen.add(md5)
+        items.append(old)
     payload = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
@@ -379,6 +388,37 @@ def _load_registry() -> dict:
         return json.loads(REGISTRY.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return {"items": []}
+
+
+def with_registry(records: list[dict]) -> list[dict]:
+    """补上登记簿里已有、但本地已经删除/上传云盘的条目，让署名清单不丢记录。"""
+    seen = {str(r.get("md5") or "").lower() for r in records if r.get("md5")}
+    extra = []
+    for old in _load_registry().get("items") or []:
+        md5 = str(old.get("md5") or "").lower()
+        provider = str(old.get("provider") or "")
+        if not md5 or md5 in seen or provider in ("", "unknown"):
+            continue
+        seen.add(md5)
+        extra.append({
+            "file": old.get("file") or "",
+            "kind": old.get("kind") or "video",
+            "rel": "",
+            "size": old.get("size") or 0,
+            "md5": old.get("md5"),
+            "provider": provider,
+            "title": old.get("title") or "",
+            "author": old.get("author") or "",
+            "page": old.get("page") or "",
+            "license": old.get("license") or "",
+            "query": old.get("query") or "",
+            "tags": old.get("tags") or "",
+            "width": old.get("width") or 0,
+            "height": old.get("height") or 0,
+            "duration": old.get("duration"),
+            "id": old.get("id"),
+        })
+    return records + extra
 
 
 def scan(paths: list[Path]) -> list[dict]:
@@ -452,7 +492,7 @@ def main() -> None:
                 print(f"  {row['file']}  → 未登记（md5 {row['md5'][:12]}）")
         return
 
-    records = collect()
+    records = with_registry(collect())
     update_registry(records)
     print(summary(records))
     print(f"登记簿：{REGISTRY}")

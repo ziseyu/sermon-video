@@ -595,13 +595,56 @@ function renderCloud() {
   }
   for (const it of files) {
     const card = el('div', 'card');
-    const img = el('img', 'thumb');
-    img.loading = 'lazy';
     let thumb = it.thumb || '';
     if (thumb.startsWith('//')) thumb = 'https:' + thumb;
-    img.src = thumb ? 'http://127.0.0.1:8777/api/thumb?u=' + encodeURIComponent(thumb) : '';
-    img.onerror = () => { img.style.opacity = 0.15; };
-    card.appendChild(img);
+    const stream = 'http://127.0.0.1:8777/api/stream?fsid=' + encodeURIComponent(it.fsid || '');
+    const addStreamCover = () => {
+      card.querySelectorAll('img.thumb, video.thumb, .thumb-ph').forEach((n) => n.remove());
+      if (it.kind === 'video') {
+        // 云盘封面还没生成/加载失败时，用视频本身的第一帧当封面
+        const vid = el('video', 'thumb');
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata';
+        vid.src = stream;
+        vid.onloadedmetadata = () => {
+          try { vid.currentTime = Math.min(1, (vid.duration || 2) / 3); } catch (e) {}
+        };
+        card.insertBefore(vid, card.firstChild);
+        const ph = el('div', 'thumb-ph', '▶ 封面加载中');
+        card.insertBefore(ph, vid.nextSibling);
+        vid.onloadeddata = () => ph.remove();
+        vid.onerror = () => {
+          vid.remove();
+          ph.textContent = '封面暂不可用';
+          if (!ph.isConnected) card.insertBefore(ph, card.firstChild);
+        };
+      } else {
+        const img = el('img', 'thumb');
+        img.loading = 'lazy';
+        img.src = stream;
+        img.onerror = () => { img.style.opacity = 0.15; };
+        card.insertBefore(img, card.firstChild);
+      }
+    };
+    if (thumb) {
+      const img = el('img', 'thumb');
+      img.loading = 'lazy';
+      img.src = 'http://127.0.0.1:8777/api/thumb?u=' + encodeURIComponent(thumb);
+      img.onerror = () => {
+        const n = Number(img.dataset.retry || 0);
+        if (n >= 1) { addStreamCover(); return; }
+        img.dataset.retry = String(n + 1);
+        setTimeout(() => {
+          if (!img.isConnected) return;
+          img.src = 'http://127.0.0.1:8777/api/thumb?u='
+            + encodeURIComponent(thumb) + '&_r=' + Date.now();
+        }, 1500 * (n + 1));
+      };
+      card.appendChild(img);
+    } else {
+      addStreamCover();
+    }
 
     const local = it.md5 && localByMd5.has(String(it.md5).toLowerCase());
     if (local) card.appendChild(el('div', 'badge cloud-badge', '已在素材库'));

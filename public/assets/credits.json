@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 04:56:03",
+ "generated_at": "2026-12-03 06:42:42",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -188,23 +188,6 @@
    "height": 2160,
    "duration": 15,
    "id": 207584
-  },
-  {
-   "md5": "6ed1e4139da8422265065f3577924432",
-   "size": 53567939,
-   "file": "sky__223459.mp4",
-   "kind": "video",
-   "provider": "pixabay",
-   "title": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
-   "author": "TonyDias7",
-   "page": "https://pixabay.com/videos/id-223459/",
-   "license": "Pixabay Content License",
-   "query": "sky",
-   "tags": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
-   "width": 3840,
-   "height": 2160,
-   "duration": 25,
-   "id": 223459
   },
   {
    "md5": "620060976efc2e3bedb0962c1ddc1be8",
@@ -479,6 +462,23 @@
    "id": 32009450
   },
   {
+   "md5": "16a70e16609cebf3ac8f74fa614562fa",
+   "size": 6897907,
+   "file": "TG-2022-07-21-185538079.mp4",
+   "kind": "video",
+   "provider": "yike",
+   "title": "",
+   "author": "",
+   "page": "",
+   "license": "来源见档案",
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
+  },
+  {
    "md5": "0b05e6231ffb8fa0e03e9bc657976ef8",
    "size": 1598050,
    "file": "ai_000.png",
@@ -681,6 +681,23 @@
    "height": 2848,
    "duration": null,
    "id": 3219
+  },
+  {
+   "md5": "6ed1e4139da8422265065f3577924432",
+   "size": 53567939,
+   "file": "sky__223459.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
+   "author": "TonyDias7",
+   "page": "https://pixabay.com/videos/id-223459/",
+   "license": "Pixabay Content License",
+   "query": "sky",
+   "tags": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
+   "width": 3840,
+   "height": 2160,
+   "duration": 25,
+   "id": 223459
   }
  ]
 }

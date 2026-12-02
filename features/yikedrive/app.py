@@ -397,6 +397,38 @@ def cache_remove(fsid):
             pass
 
 
+THUMB_REFRESH = {}
+THUMB_LOCK = threading.Lock()
+
+
+def schedule_thumb_refresh(album_id="", tid="", delay=90, tries=2):
+    """一刻相册的封面是上传后异步生成的；过一会儿重读列表，把缩略图补进缓存。"""
+    key = (album_id, tid)
+    with THUMB_LOCK:
+        if key in THUMB_REFRESH:
+            return
+        timer = threading.Timer(delay, _thumb_refresh, args=(album_id, tid, tries))
+        timer.daemon = True
+        THUMB_REFRESH[key] = timer
+        timer.start()
+
+
+def _thumb_refresh(album_id, tid, tries):
+    missing = 0
+    try:
+        items = list_files(album_id, tid)
+        missing = sum(1 for x in items if x.get("kind") == "video" and not x.get("thumb"))
+        # 封面还没齐就把缓存标成 5 分钟后过期，下次浏览会再读一遍
+        ts = time.time() - (DISK_TTL - 300 if missing else 0)
+        save_cache((album_id, tid), ts, items)
+    except Exception:  # noqa: BLE001
+        missing = 1
+    with THUMB_LOCK:
+        THUMB_REFRESH.pop((album_id, tid), None)
+    if missing and tries > 1:
+        schedule_thumb_refresh(album_id, tid, delay=180, tries=tries - 1)
+
+
 def delete_file(fsid):
     for value in (f"[{fsid}]", json.dumps([fsid]), fsid):
         data = api("file/v1/delete", {"fsid_list": value})
@@ -469,6 +501,9 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
                 "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
                 "album": album_id, "tid": tid,
             })
+            schedule_thumb_refresh("", "")
+            if album_id:
+                schedule_thumb_refresh(album_id, tid)
             return
         upload_id = ticket.get("uploadid")
         if return_type != 1 or not upload_id:
@@ -526,6 +561,9 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
             "action": "upload", "fsid": item.get("fsid"), "name": item.get("name") or name,
             "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
         })
+        schedule_thumb_refresh("", "")
+        if album_id:
+            schedule_thumb_refresh(album_id, tid)
     except Exception as error:
         set_job(job_id, state="error", message=str(error))
     finally:

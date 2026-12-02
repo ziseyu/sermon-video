@@ -37,7 +37,7 @@ YIKE_PORT=8778 python features/yikedrive/app.py
 | 下载 | `/api/download` 直接落盘 |
 | 上传 | 分片上传（4MB 一片） |
 | 删除 / 新建分类 | 均有接口；删除和上传完成会通知工作台更新 `archive.json` |
-| 缩略图缓存 | `cache/` 下自建缓存，可一键清理 |
+| 缩略图缓存 | `cache/` 下自建缓存，可一键清理；上传后自动回填封面，没生成时用视频首帧兜底 |
 
 ## 依赖
 

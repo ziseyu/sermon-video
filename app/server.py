@@ -881,11 +881,50 @@ def _credit_map() -> dict[str, dict]:
     return index
 
 
+_CREDIT_PROVIDERS = ("pixabay", "coverr", "pexels", "ai")
+
+
+def _merge_archived_credits(records: list[dict]) -> list[dict]:
+    """本地已删/已传云盘的素材，档案里还有来源，署名清单补回来。"""
+    if archive_mod is None:
+        return records
+    try:
+        items = archive_mod.load().get("items") or []
+    except Exception:  # noqa: BLE001
+        return records
+    seen = {str(r.get("md5") or "").lower() for r in records if r.get("md5")}
+    for it in items:
+        md5 = str(it.get("md5") or "").lower()
+        provider = str(it.get("provider") or "")
+        if not md5 or md5 in seen or provider not in _CREDIT_PROVIDERS:
+            continue
+        seen.add(md5)
+        records.append({
+            "file": it.get("file") or "",
+            "kind": it.get("kind") or "video",
+            "rel": it.get("rel") or "",
+            "size": it.get("size") or 0,
+            "md5": it.get("md5"),
+            "provider": provider,
+            "title": it.get("title") or "",
+            "author": it.get("author") or "",
+            "page": it.get("page") or "",
+            "license": it.get("license") or "",
+            "query": it.get("query") or "",
+            "tags": it.get("tags") or "",
+            "width": it.get("width") or 0,
+            "height": it.get("height") or 0,
+            "duration": it.get("duration"),
+            "id": it.get("id"),
+        })
+    return records
+
+
 def write_credits() -> tuple[Path, list[dict]]:
     """生成 out/CREDITS.md 并刷新 MD5 登记簿，返回 (路径, 记录)。"""
     if credits_mod is None:
         raise RuntimeError("tools/credits.py 不可用")
-    records = credits_mod.collect()
+    records = _merge_archived_credits(credits_mod.collect())
     text = credits_mod.render_markdown(records)
     dest = OUT / "CREDITS.md"
     dest.parent.mkdir(parents=True, exist_ok=True)

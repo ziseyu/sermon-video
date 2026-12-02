@@ -521,6 +521,25 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   bottom: 8px;
 }
 
+#cloud-files .card video.thumb { pointer-events: none; }
+
+#cloud-files .card .thumb-ph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0d1117, #18202c);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  z-index: 1;
+}
+
 #cloud-files .card .card-pull {
   position: absolute;
   top: 8px;

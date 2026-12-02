@@ -51,6 +51,8 @@
   .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
              opacity:0;transition:opacity .25s}
   .thumb img.ok{opacity:1}
+  .thumb video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+               pointer-events:none;background:#000}
   .badge{position:absolute;left:7px;bottom:7px;background:rgba(0,0,0,.68);font-size:11px;
          padding:2px 6px;border-radius:5px;color:#cfd6e6;z-index:2}
   .meta{padding:9px 10px 10px;display:flex;flex-direction:column;gap:6px}
@@ -214,9 +216,39 @@ const fmtSize = (n) => {
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
+function seekPreview(video) {
+  try { video.currentTime = Math.min(1, (video.duration || 2) / 3); } catch (e) {}
+}
+
+function thumbFallback(img) {
+  const card = img.closest(".card");
+  const holder = img.parentElement;
+  const fsid = card && card.dataset.fsid;
+  const kind = card && card.dataset.kind;
+  if (!holder || !fsid) { img.remove(); return; }
+  const src = `/api/stream?fsid=${encodeURIComponent(fsid)}`;
+  img.remove();
+  if (kind === "video") {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.src = src;
+    video.onloadedmetadata = () => seekPreview(video);
+    video.onerror = () => video.remove();
+    holder.insertBefore(video, holder.firstChild);
+  } else {
+    const still = document.createElement("img");
+    still.loading = "lazy";
+    still.src = src;
+    still.onload = () => still.classList.add("ok");
+    holder.insertBefore(still, holder.firstChild);
+  }
+}
+
 function retryThumb(img) {
   const n = Number(img.dataset.retry || 0);
-  if (n >= 6) { img.remove(); return; }
+  if (n >= 2) { thumbFallback(img); return; }
   img.dataset.retry = n + 1;
   const base = img.src.split("&_r=")[0];
   setTimeout(() => { img.src = base + "&_r=" + Date.now(); }, 2000 * (n + 1));
@@ -312,10 +344,14 @@ function render() {
   $("empty").classList.toggle("hidden", state.files.length > 0);
   grid.innerHTML = state.files.map((f) => {
     const icon = f.kind === "video" ? "▶" : "▣";
+    const src = `/api/stream?fsid=${encodeURIComponent(f.fsid)}`;
     const img = f.thumb
       ? `<img loading="lazy" src="/api/thumb?u=${encodeURIComponent(f.thumb)}" alt=""
               onload="this.classList.add('ok')" onerror="retryThumb(this)">`
-      : "";
+      : (f.kind === "video"
+          ? `<video muted playsinline preload="metadata" src="${src}"
+                    onloadedmetadata="seekPreview(this)"></video>`
+          : `<img loading="lazy" src="${src}" alt="" onload="this.classList.add('ok')">`);
     const play = f.kind === "video" ? `<span class="play"><b>▶</b></span>` : "";
     return `<div class="card" data-fsid="${esc(f.fsid)}" data-kind="${f.kind}">
       <div class="thumb"><span class="ph">${icon}</span>${img}${play}<span class="badge">${f.kind === "video" ? "视频" : "图片"}</span></div>
