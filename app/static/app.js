@@ -713,8 +713,22 @@ $('#btn-render-cloud').onclick = () => runStudio('render', 'github');
 $('#btn-render-local').onclick = () => runStudio('render', 'local');
 $('#btn-clear-log').onclick = () => { $('#log').textContent = ''; state.lastLogLen = 0; };
 
+async function loadYike() {
+  const link = $('#yike-link');
+  if (!link) return;
+  try {
+    const info = await api('/api/yikedrive');
+    if (info?.url) link.href = info.url;
+    if (info && info.started === false && !info.url) {
+      link.title = '一刻相册网盘未启动：' + (info.reason || '未知原因');
+    }
+  } catch (e) {
+    console.warn('读取一刻相册状态失败', e);
+  }
+}
+
 (async function init() {
-  await Promise.all([loadLibrary(), loadSources(false)]);
+  await Promise.all([loadLibrary(), loadSources(false), loadYike()]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();

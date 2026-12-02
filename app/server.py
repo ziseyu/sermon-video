@@ -86,6 +86,24 @@ def _illustrated_router():
     return router
 
 
+YIKE_INFO: dict = {}
+
+
+def start_yikedrive() -> dict:
+    """一刻相册网盘是独立 Handler + 端口 8777，这里在后台线程拉起来。"""
+    try:
+        root = str(ROOT)
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from features.yikedrive import app as yike_app
+
+        info = yike_app.start_background()
+        info["url"] = f"http://127.0.0.1:{info.get('port', 8777)}"
+        return info
+    except Exception as exc:  # noqa: BLE001
+        return {"started": False, "url": "", "reason": str(exc)}
+
+
 # ------------------------------------------------------------------ 任务
 
 
@@ -532,6 +550,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path == "/api/sources":
                 return self._json(source_status())
+            if path == "/api/yikedrive":
+                return self._json(YIKE_INFO or {"started": False, "url": ""})
             if path == "/api/library":
                 return self._json(library())
             if path == "/api/episodes":
@@ -647,10 +667,17 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             pass
 
+    YIKE_INFO.update(start_yikedrive())
+
     port = free_port()
     url = f"http://127.0.0.1:{port}/"
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"\n  sermon-studio 素材工作台：{url}")
+    if YIKE_INFO.get("url"):
+        state = "已启动" if YIKE_INFO.get("started") else "已在运行"
+        print(f"  一刻相册网盘（{state}）：{YIKE_INFO['url']}")
+    elif YIKE_INFO.get("reason"):
+        print(f"  一刻相册网盘未启动：{YIKE_INFO['reason']}")
     print("  关闭这个窗口即可停止。\n")
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

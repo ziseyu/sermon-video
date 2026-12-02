@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一刻网盘</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#161a21; --line:#232833; --text:#e8ebf2;
+    --muted:#8d94a5; --accent:#4f8cff; --ok:#31c48d; --err:#f16a6a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;
+         border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(15,17,21,.94);
+         backdrop-filter:blur(8px);z-index:20}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  .pill{font-size:12px;color:var(--muted);border:1px solid var(--line);
+        padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:#1f4a3a}
+  .grow{flex:1}
+  button{cursor:pointer;border:1px solid var(--line);background:#1c212b;color:var(--text);
+         padding:7px 13px;border-radius:8px;font-size:13px;white-space:nowrap;flex:0 0 auto}
+  button:hover{border-color:#3a4356}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  main{display:grid;grid-template-columns:232px minmax(0,1fr)}
+  aside{border-right:1px solid var(--line);padding:12px;min-height:calc(100vh - 57px)}
+  .side-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;
+             cursor:pointer;color:var(--muted);font-size:13px}
+  .side-item:hover{background:#1a1f28;color:var(--text)}
+  .side-item.active{background:#1d2534;color:#cfe0ff}
+  .side-item .n{margin-left:auto;font-size:11px;color:#5f6676}
+  section{padding:14px 18px 40px}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  #searchInfo{white-space:normal;overflow-wrap:anywhere}
+  .search{display:flex;align-items:center;gap:6px}
+  .search input{background:#12151b;border:1px solid var(--line);color:var(--text);
+                border-radius:8px;padding:7px 10px;font-size:12.5px;width:190px;outline:none}
+  .search input:focus{border-color:#3a4a68}
+  .field{width:100%;background:#12151b;border:1px solid var(--line);color:var(--text);
+         border-radius:8px;padding:10px;font-size:13px;outline:none}
+  .field:focus{border-color:#3a4a68}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(178px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+        display:flex;flex-direction:column;transition:border-color .15s;cursor:pointer}
+  .card:hover{border-color:#33405a}
+  .thumb{aspect-ratio:16/10;background:#0b0d11;position:relative;
+         display:flex;align-items:center;justify-content:center}
+  .thumb .ph{position:absolute;color:#3a4152;font-size:26px}
+  .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+             opacity:0;transition:opacity .25s}
+  .thumb img.ok{opacity:1}
+  .badge{position:absolute;left:7px;bottom:7px;background:rgba(0,0,0,.68);font-size:11px;
+         padding:2px 6px;border-radius:5px;color:#cfd6e6;z-index:2}
+  .meta{padding:9px 10px 10px;display:flex;flex-direction:column;gap:6px}
+  .name{font-size:12.5px;line-height:1.35;max-height:2.7em;overflow:hidden;
+        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .sub{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+  .sub a{margin-left:auto;color:#9db9ff;text-decoration:none}
+  .sub button.del{background:none;border:none;padding:0;font-size:11px;color:#6b7386}
+  .sub button.del:hover{color:var(--err)}
+  .thumb .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+  .thumb .play b{width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.55);
+                 border:1px solid rgba(255,255,255,.28);display:flex;align-items:center;
+                 justify-content:center;font-size:15px;color:#fff;padding-left:3px;font-weight:400}
+  .empty{color:var(--muted);padding:60px 0;text-align:center}
+  #queue{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+  .q{background:#141924;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  .q .top{display:flex;gap:10px;align-items:center;font-size:12.5px}
+  .q .top .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .q .bar{height:4px;background:#222a38;border-radius:99px;margin-top:7px;overflow:hidden}
+  .q .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+  .q .msg{font-size:11.5px;color:var(--muted);margin-top:5px}
+  .q.done .bar i{background:var(--ok)}
+  .q.fail .bar i{background:var(--err)}
+  #overlay{position:fixed;inset:0;background:rgba(8,10,14,.86);display:flex;
+           align-items:center;justify-content:center;z-index:60;padding:20px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+         padding:20px;width:min(560px,100%)}
+  .modal h2{margin:0 0 6px;font-size:16px}
+  .modal p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+  textarea{width:100%;height:120px;background:#12151b;border:1px solid var(--line);
+           color:var(--text);border-radius:8px;padding:10px;font-size:12px;resize:vertical}
+  #viewer{position:fixed;inset:0;background:rgba(5,6,9,.95);display:flex;flex-direction:column;z-index:70}
+  #viewer .vhead{display:flex;align-items:center;gap:12px;padding:10px 16px;
+                 border-bottom:1px solid var(--line);font-size:13px;flex:0 0 auto}
+  #viewer .vhead .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfd6e6}
+  #viewer .vhead a{color:#9db9ff;text-decoration:none;font-size:12.5px}
+  #viewer .vbody{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;min-height:0}
+  #viewer video,#viewer img{max-width:100%;max-height:100%;background:#000;border-radius:8px}
+  #confirm{position:fixed;inset:0;background:rgba(8,10,14,.86);display:flex;
+           align-items:center;justify-content:center;z-index:100;padding:20px}
+  #confirm .modal{width:min(420px,100%)}
+  #albumModal{position:fixed;inset:0;background:rgba(8,10,14,.86);display:flex;
+              align-items:center;justify-content:center;z-index:90;padding:20px}
+  #cacheModal{position:fixed;inset:0;background:rgba(8,10,14,.86);display:flex;
+              align-items:center;justify-content:center;z-index:110;padding:20px}
+  #cacheText{white-space:pre-line}
+  .row-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  button.danger{background:#c9463f;border-color:#c9463f;color:#fff;font-weight:600}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:120;
+         background:#20242e;border:1px solid #333c4d;color:#e8ebf2;font-size:12.5px;
+         padding:9px 14px;border-radius:9px;max-width:80vw}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>一刻网盘</h1>
+  <span class="pill" id="status">未登录</span>
+  <div class="grow"></div>
+  <button id="cacheBtn">清理缓存</button>
+  <button id="relogin">切换账号</button>
+</header>
+
+<main>
+  <aside>
+    <div class="side-item active" data-album="" data-tid="" data-title="全部文件"><span>全部文件</span></div>
+    <div id="albums"></div>
+  </aside>
+  <section>
+    <div class="toolbar">
+      <button class="primary" id="pickBtn">选择文件上传</button>
+      <button id="newAlbum">新建分类</button>
+      <button id="refresh">刷新</button>
+      <div class="search">
+        <input id="searchBox" placeholder="搜索文件名…">
+        <button id="searchBtn">搜索</button>
+      </div>
+      <span class="pill" id="target">上传到：全部文件</span>
+      <span class="pill hidden" id="searchInfo"></span>
+      <button id="searchClear" class="hidden">清除搜索</button>
+      <input type="file" id="fileInput" multiple class="hidden">
+    </div>
+    <div id="queue"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="empty">这里还没有内容</div>
+    <div id="more" class="empty hidden" style="padding:18px 0;cursor:pointer">加载更多…</div>
+  </section>
+</main>
+
+<div id="overlay">
+  <div class="modal">
+    <h2>连接你的一刻相册</h2>
+    <p>在已登录的浏览器里打开 photo.baidu.com，按 F12 → 网络(Network) → 随便点一个请求 → 复制请求头里的整条 Cookie，粘到这里。Cookie 只存在本机 session.json。</p>
+    <textarea id="cookieBox" placeholder="BDUSS=...; STOKEN=...; ..."></textarea>
+    <div style="display:flex;gap:10px;margin-top:12px;align-items:center">
+      <button class="primary" id="loginBtn">连接</button>
+      <span id="loginMsg" style="font-size:12px;color:var(--err)"></span>
+    </div>
+  </div>
+</div>
+
+<div id="viewer" class="hidden">
+  <div class="vhead">
+    <span class="t" id="vTitle"></span>
+    <a id="vDownload" href="#">下载</a>
+    <button id="vClose">关闭</button>
+  </div>
+  <div class="vbody" id="vBody"></div>
+</div>
+
+<div id="confirm" class="hidden">
+  <div class="modal">
+    <h2>删除这个文件？</h2>
+    <p id="confirmText"></p>
+    <div class="row-btns">
+      <button id="confirmNo">取消</button>
+      <button class="danger" id="confirmYes">删除</button>
+    </div>
+  </div>
+</div>
+
+<div id="albumModal" class="hidden">
+  <div class="modal" style="width:min(400px,100%)">
+    <h2>新建分类</h2>
+    <p>会在一刻相册里创建一个空相册，之后可以把视频上传到这里。</p>
+    <input class="field" id="albumName" maxlength="50" placeholder="分类名称，例如：讲道视频">
+    <div class="row-btns">
+      <button id="albumCancel">取消</button>
+      <button class="primary" id="albumOk">创建</button>
+    </div>
+  </div>
+</div>
+
+<div id="cacheModal" class="hidden">
+  <div class="modal" style="width:min(470px,100%)">
+    <h2>本机缓存</h2>
+    <p id="cacheText"></p>
+    <p style="font-size:11.5px">缩略图删掉后会按需重新下载；目录缓存删掉后，下次打开要重新读取（约 40 秒）。相册里的照片和视频不受影响。</p>
+    <div class="row-btns">
+      <button id="cacheThumbs">只清缩略图</button>
+      <button class="danger" id="cacheAll">全部清理</button>
+      <button id="cacheClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = { album: "", tid: "" };
+let state = { files: [], offset: 0, total: 0, hasMore: false, loading: false };
+let searchMode = false;
+
+const fmtSize = (n) => {
+  if (!n) return "-";
+  const u = ["B", "KB", "MB", "GB"];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return v.toFixed(v >= 10 || i === 0 ? 0 : 1) + " " + u[i];
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function retryThumb(img) {
+  const n = Number(img.dataset.retry || 0);
+  if (n >= 6) { img.remove(); return; }
+  img.dataset.retry = n + 1;
+  const base = img.src.split("&_r=")[0];
+  setTimeout(() => { img.src = base + "&_r=" + Date.now(); }, 2000 * (n + 1));
+}
+
+async function jget(url) {
+  const r = await fetch(url);
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || "请求失败");
+  return d;
+}
+
+async function checkStatus() {
+  const d = await jget("/api/status");
+  $("status").textContent = d.logged_in ? "已连接" : "未登录";
+  $("status").className = "pill" + (d.logged_in ? " ok" : "");
+  $("overlay").classList.toggle("hidden", d.logged_in);
+  if (d.logged_in) { loadAlbums(); loadFiles(true); }
+}
+
+async function doLogin() {
+  $("loginMsg").textContent = "";
+  $("loginBtn").disabled = true;
+  try {
+    const r = await fetch("/api/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({cookie: $("cookieBox").value})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "连接失败");
+    $("cookieBox").value = "";
+    await checkStatus();
+  } catch (e) {
+    $("loginMsg").textContent = e.message;
+  } finally {
+    $("loginBtn").disabled = false;
+  }
+}
+
+async function loadAlbums() {
+  try {
+    const d = await jget("/api/albums");
+    $("albums").innerHTML = d.albums.map((a) => `
+      <div class="side-item" data-album="${esc(a.id)}" data-tid="${esc(a.tid)}" data-title="${esc(a.title)}">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.title)}</span>
+        <span class="n">${a.count || ""}</span>
+      </div>`).join("");
+    document.querySelectorAll(".side-item").forEach((el) => {
+      el.onclick = () => {
+        document.querySelectorAll(".side-item").forEach((x) => x.classList.remove("active"));
+        el.classList.add("active");
+        current = { album: el.dataset.album, tid: el.dataset.tid };
+        $("target").textContent = "上传到：" + (el.dataset.title || "全部文件");
+        resetSearchUI();
+        loadFiles(true);
+      };
+    });
+  } catch (e) { console.warn(e); }
+}
+
+async function loadFiles(reset, force) {
+  if (state.loading) return;
+  state.loading = true;
+  if (reset) {
+    state = { files: [], offset: 0, total: 0, hasMore: false, loading: true };
+    $("grid").innerHTML = "";
+    $("empty").classList.add("hidden");
+  }
+  $("more").classList.remove("hidden");
+  $("more").textContent = reset ? (force ? "正在检查新文件（可能要几十秒）…" : "正在读取目录…") : "加载更多…";
+  try {
+    const q = new URLSearchParams({
+      album: current.album, tid: current.tid,
+      offset: state.offset, limit: 200, force: force ? 1 : 0
+    });
+    const d = await jget("/api/files?" + q);
+    state.files = state.files.concat(d.files);
+    state.offset = d.offset + d.files.length;
+    state.total = d.total;
+    state.hasMore = d.has_more;
+    render();
+  } catch (e) {
+    $("more").textContent = "加载失败：" + e.message;
+  } finally {
+    state.loading = false;
+    $("more").classList.toggle("hidden", !state.hasMore && state.files.length > 0);
+  }
+}
+
+function render() {
+  const grid = $("grid");
+  $("empty").classList.toggle("hidden", state.files.length > 0);
+  grid.innerHTML = state.files.map((f) => {
+    const icon = f.kind === "video" ? "▶" : "▣";
+    const img = f.thumb
+      ? `<img loading="lazy" src="/api/thumb?u=${encodeURIComponent(f.thumb)}" alt=""
+              onload="this.classList.add('ok')" onerror="retryThumb(this)">`
+      : "";
+    const play = f.kind === "video" ? `<span class="play"><b>▶</b></span>` : "";
+    return `<div class="card" data-fsid="${esc(f.fsid)}" data-kind="${f.kind}">
+      <div class="thumb"><span class="ph">${icon}</span>${img}${play}<span class="badge">${f.kind === "video" ? "视频" : "图片"}</span></div>
+      <div class="meta">
+        <div class="name" title="${esc(f.name)}">${esc(f.name)}</div>
+        <div class="sub">
+          <span>${fmtSize(f.size)}</span>
+          <a href="/api/download?fsid=${encodeURIComponent(f.fsid)}&name=${encodeURIComponent(f.name)}">下载</a>
+          <button class="del" data-del="${esc(f.fsid)}">删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  $("more").textContent = state.hasMore
+    ? `加载更多（已显示 ${state.files.length} / ${state.total}）`
+    : (state.total ? `共 ${state.total} 个文件` : "");
+}
+
+let seq = 0;
+function addRow(name) {
+  const id = "q" + (++seq);
+  const div = document.createElement("div");
+  div.className = "q";
+  div.id = id;
+  div.innerHTML = `<div class="top"><span class="nm">${esc(name)}</span><span class="pct">0%</span></div>
+    <div class="bar"><i></i></div><div class="msg">准备中</div>`;
+  $("queue").prepend(div);
+  return id;
+}
+
+function updateRow(id, pct, msg, cls) {
+  const el = $(id);
+  if (!el) return;
+  el.querySelector(".pct").textContent = pct === null ? "" : pct + "%";
+  if (pct !== null) el.querySelector(".bar i").style.width = pct + "%";
+  if (msg) el.querySelector(".msg").textContent = msg;
+  if (cls) el.className = "q " + cls;
+}
+
+function uploadOne(file, rowId) {
+  return new Promise((resolve) => {
+    const q = new URLSearchParams({album: current.album, tid: current.tid});
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload_file?" + q);
+    xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round(e.loaded / e.total * 100);
+      updateRow(rowId, pct, `传到本机 ${fmtSize(e.loaded)} / ${fmtSize(e.total)}`);
+    };
+    xhr.onload = () => {
+      let d = {};
+      try { d = JSON.parse(xhr.responseText); } catch (_) {}
+      if (!d.ok) { updateRow(rowId, 100, d.error || `HTTP ${xhr.status}`, "fail"); resolve(); return; }
+      updateRow(rowId, 0, "等待云端预创建");
+      pollJob(d.id, rowId, resolve);
+    };
+    xhr.onerror = () => { updateRow(rowId, 100, "本机传输失败", "fail"); resolve(); };
+    xhr.send(file);
+  });
+}
+
+function pollJob(jobId, rowId, done) {
+  const timer = setInterval(async () => {
+    try {
+      const d = await jget("/api/job?id=" + jobId);
+      const j = d.job;
+      const pct = j.total ? Math.min(100, Math.round(j.done / j.total * 100)) : 0;
+      updateRow(rowId, pct, j.message || j.state);
+      if (j.state === "done") {
+        clearInterval(timer);
+        updateRow(rowId, 100, "完成：" + (j.result ? j.result.name : ""), "done");
+        if (j.result && j.result.fsid) {
+          if (searchMode) {
+            toast("上传完成：" + j.result.name);
+          } else {
+            state.files = [j.result].concat(state.files.filter((x) => x.fsid !== j.result.fsid));
+            state.total += 1;
+            render();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        } else {
+          loadFiles(true, true);
+        }
+        done();
+      } else if (j.state === "error") {
+        clearInterval(timer);
+        updateRow(rowId, 100, j.message, "fail");
+        done();
+      }
+    } catch (e) {
+      clearInterval(timer);
+      updateRow(rowId, 100, e.message, "fail");
+      done();
+    }
+  }, 700);
+}
+
+async function handleFiles(files) {
+  for (const file of files) {
+    const rowId = addRow(file.name);
+    await uploadOne(file, rowId);
+  }
+}
+
+function resetSearchUI() {
+  searchMode = false;
+  $("searchInfo").classList.add("hidden");
+  $("searchClear").classList.add("hidden");
+  $("searchBox").value = "";
+}
+
+function clearSearch() {
+  resetSearchUI();
+  loadFiles(true);
+}
+
+async function doSearch() {
+  const q = $("searchBox").value.trim();
+  if (!q) { clearSearch(); return; }
+  state.loading = true;
+  $("grid").innerHTML = "";
+  $("more").classList.add("hidden");
+  try {
+    const d = await jget("/api/search?" + new URLSearchParams({
+      q, album: current.album, tid: current.tid
+    }));
+    searchMode = true;
+    state.files = d.files;
+    state.total = d.total;
+    state.offset = d.files.length;
+    state.hasMore = false;
+    render();
+    $("more").classList.add("hidden");
+    let text = `搜索「${q}」：${d.total} 个结果`;
+    if (d.total > d.files.length) text += `（只显示前 ${d.files.length} 条）`;
+    $("searchInfo").textContent = text;
+    $("searchInfo").classList.remove("hidden");
+    $("searchClear").classList.remove("hidden");
+  } catch (e) {
+    toast("搜索失败：" + e.message);
+  } finally {
+    state.loading = false;
+  }
+}
+
+let refreshing = false;
+
+async function openCache() {
+  try {
+    const d = await jget("/api/cache");
+    $("cacheText").textContent =
+      `缩略图 ${d.thumbs_mb} MB · 目录缓存 ${d.listings_mb} MB · 临时文件 ${d.tmp_mb} MB\n磁盘剩余 ${d.free_gb} GB`;
+    $("cacheModal").classList.remove("hidden");
+  } catch (e) {
+    toast("读取缓存信息失败：" + e.message);
+  }
+}
+
+async function clearCacheDo(what) {
+  try {
+    const r = await fetch("/api/cache_clear", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({what})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "清理失败");
+    toast(`已清理 ${d.freed_mb} MB，磁盘剩余 ${d.free_gb} GB`);
+    await openCache();
+  } catch (e) {
+    toast("清理失败：" + e.message);
+  }
+}
+
+async function refreshAll() {
+  if (refreshing) return;
+  const target = { album: current.album, tid: current.tid };
+  refreshing = true;
+  $("refresh").disabled = true;
+  $("refresh").textContent = "更新中…";
+  $("more").classList.remove("hidden");
+  $("more").textContent = "后台更新目录中，可继续浏览…";
+  try {
+    const r = await fetch("/api/refresh", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(target)
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "启动更新失败");
+    while (true) {
+      await new Promise((res) => setTimeout(res, 2000));
+      const j = (await jget("/api/job?id=" + d.id)).job;
+      $("more").textContent = "后台更新中：" + (j.message || j.state);
+      if (j.state === "done") {
+        if (current.album === target.album && current.tid === target.tid) {
+          if (searchMode) await doSearch();
+          else await loadFiles(true);
+        }
+        toast("目录已更新：" + (j.total || 0) + " 个文件");
+        break;
+      }
+      if (j.state === "error") throw new Error(j.message);
+    }
+  } catch (e) {
+    toast("更新失败：" + e.message);
+    $("more").classList.add("hidden");
+  } finally {
+    refreshing = false;
+    $("refresh").disabled = false;
+    $("refresh").textContent = "刷新";
+  }
+}
+
+async function doCreateAlbum() {
+  const title = $("albumName").value.trim();
+  if (!title) { toast("请输入分类名称"); return; }
+  $("albumOk").disabled = true;
+  try {
+    const r = await fetch("/api/album_create", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({title})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "新建失败");
+    $("albumModal").classList.add("hidden");
+    toast("已新建分类：" + d.album.title);
+    await loadAlbums();
+  } catch (e) {
+    toast("新建失败：" + e.message);
+  } finally {
+    $("albumOk").disabled = false;
+  }
+}
+
+let viewerFsid = null;
+let confirmFsid = null;
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+function openViewer(fsid) {
+  const f = state.files.find((x) => x.fsid === fsid);
+  if (!f) return;
+  viewerFsid = fsid;
+  $("vTitle").textContent = f.name;
+  $("vDownload").href = `/api/download?fsid=${encodeURIComponent(fsid)}&name=${encodeURIComponent(f.name)}`;
+  const src = `/api/stream?fsid=${encodeURIComponent(fsid)}`;
+  $("vBody").innerHTML = f.kind === "video"
+    ? `<video controls autoplay playsinline preload="metadata" src="${src}"></video>`
+    : `<img src="${src}" alt="${esc(f.name)}">`;
+  $("viewer").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+
+function closeViewer() {
+  $("vBody").innerHTML = "";
+  $("viewer").classList.add("hidden");
+  document.body.style.overflow = "";
+  viewerFsid = null;
+}
+
+function askDelete(fsid) {
+  const f = state.files.find((x) => x.fsid === fsid);
+  confirmFsid = fsid;
+  $("confirmText").textContent = f ? `「${f.name}」将从相册移除，未清空回收站时可在网页版找回。` : "";
+  $("confirmYes").textContent = "删除";
+  $("confirmNo").textContent = "取消";
+  $("confirmYes").disabled = false;
+  $("confirmNo").disabled = false;
+  $("confirm").classList.remove("hidden");
+}
+
+let deleting = false;
+
+function closeConfirm() {
+  confirmFsid = null;
+  $("confirm").classList.add("hidden");
+  $("confirmYes").textContent = "删除";
+  $("confirmNo").textContent = "取消";
+  $("confirmYes").disabled = false;
+  $("confirmNo").disabled = false;
+}
+
+async function doDelete() {
+  const fsid = confirmFsid;
+  if (!fsid || deleting) return;
+  deleting = true;
+  $("confirmYes").disabled = true;
+  $("confirmNo").disabled = true;
+  $("confirmYes").textContent = "删除中…";
+  $("confirmText").textContent = "正在从一刻相册删除…";
+  try {
+    const r = await fetch("/api/delete?fsid=" + encodeURIComponent(fsid), {cache: "no-store"});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "删除失败");
+    state.files = state.files.filter((x) => x.fsid !== fsid);
+    state.total = Math.max(0, state.total - 1);
+    if (viewerFsid === fsid) closeViewer();
+    render();
+    toast("已移到回收站");
+    closeConfirm();
+  } catch (e) {
+    $("confirmText").textContent = "删除失败：" + e.message;
+    $("confirmYes").textContent = "重试";
+    $("confirmNo").textContent = "关闭";
+    $("confirmYes").disabled = false;
+    $("confirmNo").disabled = false;
+  } finally {
+    deleting = false;
+  }
+}
+
+$("grid").addEventListener("click", (ev) => {
+  const del = ev.target.closest("[data-del]");
+  if (del) { ev.preventDefault(); askDelete(del.dataset.del); return; }
+  if (ev.target.closest("a")) return;
+  const card = ev.target.closest(".card");
+  if (card) openViewer(card.dataset.fsid);
+});
+$("vClose").onclick = closeViewer;
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#confirmYes")) { ev.preventDefault(); doDelete(); return; }
+  if (ev.target.closest("#confirmNo")) { ev.preventDefault(); closeConfirm(); }
+});
+$("newAlbum").onclick = () => {
+  $("albumName").value = "";
+  $("albumModal").classList.remove("hidden");
+  $("albumName").focus();
+};
+$("albumCancel").onclick = () => $("albumModal").classList.add("hidden");
+$("albumOk").onclick = doCreateAlbum;
+$("albumName").addEventListener("keydown", (ev) => { if (ev.key === "Enter") doCreateAlbum(); });
+$("searchBtn").onclick = doSearch;
+$("searchClear").onclick = clearSearch;
+$("cacheBtn").onclick = openCache;
+$("cacheClose").onclick = () => $("cacheModal").classList.add("hidden");
+$("cacheThumbs").onclick = () => clearCacheDo("thumbs");
+$("cacheAll").onclick = () => clearCacheDo("all");
+$("searchBox").addEventListener("keydown", (ev) => { if (ev.key === "Enter") doSearch(); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  if (!$("cacheModal").classList.contains("hidden")) {
+    $("cacheModal").classList.add("hidden");
+  } else if (!$("albumModal").classList.contains("hidden")) {
+    $("albumModal").classList.add("hidden");
+  } else if (!$("confirm").classList.contains("hidden")) {
+    closeConfirm();
+  } else if (!$("viewer").classList.contains("hidden")) {
+    closeViewer();
+  }
+});
+$("confirm").addEventListener("click", (ev) => { if (ev.target === $("confirm")) closeConfirm(); });
+$("albumModal").addEventListener("click", (ev) => {
+  if (ev.target === $("albumModal")) $("albumModal").classList.add("hidden");
+});
+$("cacheModal").addEventListener("click", (ev) => {
+  if (ev.target === $("cacheModal")) $("cacheModal").classList.add("hidden");
+});
+
+$("loginBtn").onclick = doLogin;
+$("relogin").onclick = () => { $("overlay").classList.remove("hidden"); };
+$("refresh").onclick = refreshAll;
+$("more").onclick = () => { if (state.hasMore && !state.loading) loadFiles(false); };
+$("pickBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = () => { handleFiles([...$("fileInput").files]); $("fileInput").value = ""; };
+window.addEventListener("scroll", () => {
+  if (searchMode || !state.hasMore || state.loading) return;
+  if (window.innerHeight + window.scrollY > document.body.offsetHeight - 400) loadFiles(false);
+});
+checkStatus();
+</script>
+</body>
+</html>

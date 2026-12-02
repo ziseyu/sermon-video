@@ -135,6 +135,7 @@ tools/
   fetch_coverr.py          Coverr 下载器（x-api-key / manifest / --episode）
   fetch_pexels.py          Pexels 下载器（真实浏览器过 Cloudflare + CDN 直下）
   pexels-说明.md           Pexels 授权 / 合规 / 字段说明
+  features/yikedrive/      一刻相册网盘（独立 8777 端口，session.json 不入库）
   normalize_clips.py       素材统一转 1920x1080 / 30fps / 无音轨 / faststart
   resolve_assets.py        query → 实际文件（同 query 轮换），可注入 videoRenderer
   keywords_zh_en.json      中文意象 → 英文搜索词

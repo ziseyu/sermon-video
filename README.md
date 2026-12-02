@@ -8,6 +8,7 @@
 - [x] `SermonVideo` 多场景成片（标题页 + 经文页，交叉淡入转场）
 - [x] 三种背景：程序化 CSS / 视频素材 / 图片（Ken Burns）
 - [x] Pixabay / Coverr / Pexels 三素材源下载器（Pexels 无需 key）
+- [x] 一刻相册网盘（个人云盘浏览/下载，随工作台在 8777 端拉起）
 - [ ] 配音（用户已有代码，待接入）
 - [ ] Kaggle FLUX/SDXL 补图
 - [ ] 竖屏 9:16

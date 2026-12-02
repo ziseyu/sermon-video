@@ -28,3 +28,6 @@ public/assets/ai/**
 public/assets/story/**
 public/assets/illustrated/**
 public/assets/pexels/**
+
+features/yikedrive/session.json
+features/yikedrive/cache/**
