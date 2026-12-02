@@ -276,6 +276,27 @@ function renderLibrary(sel, videos, images) {
     if (credit.license) srcRow.title = '授权：' + credit.license;
     meta.appendChild(srcRow);
     card.appendChild(meta);
+
+    if (it.kind === 'video') {
+      const del = el('button', 'card-del', '删除');
+      del.title = '删除这条视频（原文件和 1080p 一起删，不能恢复）';
+      del.onclick = async (ev) => {
+        ev.stopPropagation();
+        if (!confirm(`删除 ${it.name}？原文件和 1080p 版本都会删掉，不能恢复。`)) return;
+        try {
+          await api('/api/delete', {
+            method: 'POST',
+            body: JSON.stringify({ rel: it.rel }),
+          });
+          toast('已删除 ' + it.name);
+          await loadLibrary();
+        } catch (e) {
+          toast('删除失败：' + e.message);
+        }
+      };
+      card.appendChild(del);
+    }
+
     card.onclick = () => window.open(it.url, '_blank');
     box.appendChild(card);
   }

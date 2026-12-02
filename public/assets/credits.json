@@ -1,19 +1,7 @@
 {
- "generated_at": "2026-12-03 01:14:20",
+ "generated_at": "2026-12-03 01:23:46",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
-  {
-   "md5": "5160d12b70eee1d04e935130bae9a322",
-   "size": 332410,
-   "file": "bible__387544.mp4",
-   "kind": "video",
-   "provider": "pixabay",
-   "title": "holy bible, scripture, christianity, religion, christian, religious, bible",
-   "author": "JESUS_is_our_only_HOPE",
-   "page": "https://pixabay.com/videos/id-387544/",
-   "license": "Pixabay Content License",
-   "query": "Bible"
-  },
   {
    "md5": "4960d706be703172fa2060091e1ae460",
    "size": 4433701,
@@ -63,6 +51,30 @@
    "query": "clouds sky"
   },
   {
+   "md5": "a5953ce258f705d1f1686e5463505c42",
+   "size": 48,
+   "file": "sky__118555.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "flowers, chamomile, spring, blue sky, sky, nature, sunny",
+   "author": "RuslanSikunov",
+   "page": "https://pixabay.com/videos/id-118555/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "a5953ce258f705d1f1686e5463505c42",
+   "size": 48,
+   "file": "sky__173137.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "city, sunset, buildings, skyscrapers, towers, moscow, sky, urban, moscow city, panorama",
+   "author": "soultrain",
+   "page": "https://pixabay.com/videos/id-173137/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
    "md5": "8db77c798261dba758dcff2b4b1b7bfc",
    "size": 16105753,
    "file": "sky__188912.mp4",
@@ -83,6 +95,30 @@
    "title": "flowers, field, petals, bloom, blossom, spring, flora, garden, sky, sun, nature",
    "author": "Yen_2003_tb",
    "page": "https://pixabay.com/videos/id-249475/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "a5953ce258f705d1f1686e5463505c42",
+   "size": 48,
+   "file": "sky__32975.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "plane, sky, airplane, fly, flight",
+   "author": "wserrano",
+   "page": "https://pixabay.com/videos/id-32975/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "561db1c087b1bf03c240bf7d03c93011",
+   "size": 52,
+   "file": "sky__376810.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "road, field, sky, nature, trees, blue sky, clouds, summer, harvest, agriculture, path, walk, trek, beautiful, relaxing, forest, exercise, health, peaceful, calm, horizon",
+   "author": "ChristianBodhi",
+   "page": "https://pixabay.com/videos/id-376810/",
    "license": "Pixabay Content License",
    "query": "sky"
   },

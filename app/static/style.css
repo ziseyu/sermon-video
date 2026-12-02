@@ -201,6 +201,25 @@ main { flex: 1; min-height: 0; position: relative; }
 
 .card .meta .credit a:hover { color: var(--ink); }
 
+/* 卡片右上角：删除（悬停才显示，防误点） */
+.card .card-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(200, 60, 60, 0.85);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: 0.15s;
+}
+
+.card:hover .card-del { opacity: 1; }
+.card .card-del:hover { background: var(--err); }
+
 .card .check {
   position: absolute;
   top: 8px;

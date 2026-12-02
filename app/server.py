@@ -455,6 +455,46 @@ def library() -> dict:
     return {"videos": videos, "images": images}
 
 
+def delete_asset(rel: str) -> list[str]:
+    """删掉素材库里的一个文件；视频会连原片和 manifest 记录一起清掉。"""
+    rel = (rel or "").replace("\\", "/").lstrip("/")
+    target = (PUBLIC / rel).resolve()
+    root = PUBLIC.resolve()
+    if root not in target.parents or not target.is_file():
+        raise ValueError("素材不存在")
+
+    removed = [rel]
+    target.unlink()
+
+    parts = rel.split("/")
+    # assets/<provider>/1080/name.mp4 → 原片 assets/<provider>/name.mp4 也删
+    if (len(parts) == 4 and parts[0] == "assets" and parts[2] == "1080"
+            and parts[1] in ("pixabay", "coverr", "pexels")):
+        provider, name = parts[1], parts[3]
+        source = PUBLIC / "assets" / provider / name
+        if source.is_file():
+            source.unlink()
+            removed.append(f"assets/{provider}/{name}")
+        manifest = PUBLIC / "assets" / provider / "manifest.json"
+        if manifest.exists():
+            try:
+                items = json.loads(manifest.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                items = []
+            kept = [m for m in items if m.get("file") != name]
+            if len(kept) != len(items):
+                manifest.write_text(
+                    json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+
+    if credits_mod is not None:
+        try:
+            credits_mod.update_registry(credits_mod.collect())
+        except Exception:  # noqa: BLE001
+            pass
+    return removed
+
+
 # ------------------------------------------------------------------ 期数
 
 
@@ -686,6 +726,13 @@ class Handler(BaseHTTPRequestHandler):
                     lambda j: download_items(j, items, query, provider),
                 )
                 return self._json({"job": jid})
+
+            if path == "/api/delete":
+                try:
+                    removed = delete_asset(str(body.get("rel") or ""))
+                except (ValueError, OSError) as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json({"removed": removed})
 
             if path == "/api/gen":
                 prompts = [p for p in (body.get("prompts") or []) if str(p).strip()]
