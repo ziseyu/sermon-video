@@ -13,6 +13,7 @@
       <button class="tab-btn active" data-tab="materials">① 找素材</button>
       <button class="tab-btn" data-tab="generate">② 生成图片</button>
       <button class="tab-btn" data-tab="compose">③ 合成视频</button>
+      <button class="tab-btn" data-tab="yike">④ 云盘</button>
       <button class="tab-btn" data-tab="jobs">任务</button>
     </nav>
     <span class="spacer"></span>
@@ -59,6 +60,9 @@
         素材库
         <span id="lib-count" class="hint"></span>
         <span class="spacer"></span>
+        <label class="hint up-remove-label" title="勾选后，上传成功才删本地；上传失败会保留">
+          <input type="checkbox" id="up-remove"> 上传后删本地
+        </label>
         <a id="btn-archive" class="hint" href="/api/archive.json">素材档案</a>
         <a id="btn-credits" class="hint" href="/api/credits.md">导出署名清单</a>
       </div>
@@ -99,6 +103,25 @@ light rays streaming through cathedral windows, dust motes in air</textarea>
       </div>
       <div id="compose-editor"></div>
       <div id="compose-preview"></div>
+    </section>
+
+    <!-- ================= 云盘 ================= -->
+    <section class="tab" id="tab-yike">
+      <div class="compose-bar">
+        <button id="btn-cloud-refresh" class="primary">刷新云盘</button>
+        <button id="btn-cloud-sync">只同步档案</button>
+        <span id="cloud-status" class="hint"></span>
+        <span class="spacer"></span>
+        <a class="hint" href="http://127.0.0.1:8777" target="_blank" rel="noreferrer">打开一刻相册</a>
+      </div>
+      <p class="lede">
+        云盘里的视频/图片可以一键拉回素材库；拉回会按 MD5 并回原来的档案，来源/标签不丢。
+        云盘里删掉的文件，同步后档案会标成「两处都没有」。
+      </p>
+      <div id="cloud-files" class="grid"></div>
+      <div class="more-wrap">
+        <button id="btn-cloud-more" class="hidden">加载更多</button>
+      </div>
     </section>
 
     <!-- ================= 任务 ================= -->

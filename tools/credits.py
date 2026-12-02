@@ -73,6 +73,14 @@ SOURCES: dict[str, dict] = {
         "attribution_required": False,
         "note": "可免费商用、可修改；不强制署名。",
     },
+    "yike": {
+        "label": "一刻相册回传",
+        "site": "https://photo.baidu.com",
+        "license": "来源见档案",
+        "license_url": "",
+        "attribution_required": False,
+        "note": "从一刻相册拉回的文件；若档案里有同 MD5 记录，会沿用原来源。",
+    },
     "ai": {
         "label": "AI 生成（Kaggle SDXL）",
         "site": "https://www.kaggle.com",
@@ -165,6 +173,21 @@ def collect() -> list[dict]:
                     "tags": "", "width": 0, "height": 0, "duration": None,
                 })
 
+    # 一刻相册拉回、且档案里认不出原来源的文件
+    yike_video = ASSETS / "yike" / "1080"
+    if yike_video.exists():
+        for path in sorted(yike_video.glob("*.mp4")):
+            if path.stat().st_size < 1024:
+                continue
+            records.append({
+                "file": path.name, "kind": "video", "provider": "yike",
+                "rel": f"assets/yike/1080/{path.name}",
+                "size": path.stat().st_size, "md5": md5_of(path),
+                "title": "", "author": "", "page": "",
+                "license": SOURCES["yike"]["license"], "query": "",
+                "tags": "", "width": 0, "height": 0, "duration": None, "id": None,
+            })
+
     ai_dir = ASSETS / "ai"
     if ai_dir.exists():
         for path in sorted(ai_dir.rglob("*.png")):
@@ -214,6 +237,22 @@ def collect() -> list[dict]:
                 "height": hit.get("height") or 0,
                 "duration": None,
                 "id": hit.get("id"),
+            })
+
+    yike_images = ASSETS / "yike" / "images"
+    if yike_images.exists():
+        for path in sorted(yike_images.iterdir()):
+            if path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+                continue
+            if path.stat().st_size < 1024:
+                continue
+            records.append({
+                "file": path.name, "kind": "image", "provider": "yike",
+                "rel": f"assets/yike/images/{path.name}",
+                "size": path.stat().st_size, "md5": md5_of(path),
+                "title": "", "author": "", "page": "",
+                "license": SOURCES["yike"]["license"], "query": "",
+                "tags": "", "width": 0, "height": 0, "duration": None, "id": None,
             })
 
     return records

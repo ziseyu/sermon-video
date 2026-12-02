@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-03 03:04:52",
+ "generated_at": "2026-12-03 04:47:40",
  "note": "按文件 MD5 存档的素材索引；AI 可读 json，人看 ARCHIVE.md。",
- "count": 39,
+ "count": 41,
  "items": [
   {
    "file": "ai_000.png",
@@ -338,6 +338,27 @@
    "md5": "293e748f8f3896663d7c066a99cce90b",
    "present": true,
    "archived_at": "2026-12-03 02:50:47"
+  },
+  {
+   "file": "sky__f0J1etTrcQ.mp4",
+   "rel": "assets/coverr/1080/sky__f0J1etTrcQ.mp4",
+   "kind": "video",
+   "provider": "coverr",
+   "source": "Coverr",
+   "id": "f0J1etTrcQ",
+   "title": "A road in Norway ",
+   "tags": "road, road trip, roadside, sky, lake, mountains, hills, autumn, trip, trees, grass, glade, norway, senja, outdoor, outside, travel, holiday, vacation, sunset, colorful, street, pov, shot, beautiful, peaceful, scenery, background, driving, nature",
+   "query": "sky",
+   "author": "Coverr",
+   "page": "",
+   "license": "Coverr License",
+   "width": 1920,
+   "height": 1080,
+   "duration": "13.138125",
+   "size": 11260942,
+   "md5": "7be846eb66d84fe66ce3d3ca270ef085",
+   "present": true,
+   "archived_at": "2026-12-03 04:40:18"
   },
   {
    "file": "clouds_sky__10117656.mp4",
@@ -821,6 +842,27 @@
    "md5": "1a1cbfadc3ddf37b188f065fec94c9a8",
    "present": true,
    "archived_at": "2026-12-03 03:04:52"
+  },
+  {
+   "file": "sky__Y3FwtjvYZt.mp4",
+   "rel": "assets/coverr/1080/sky__Y3FwtjvYZt.mp4",
+   "kind": "video",
+   "provider": "unknown",
+   "source": "来源未知",
+   "id": "Y3FwtjvYZt",
+   "title": "",
+   "tags": "trees, sky, green screen, house, natural, sun, flare, clouds, slow motion, sunny day, palm tree, leaves, tropical, vacation, holiday, summer, warm weather, camera, interesting, cinematic, beautiful, scenery, artsy, background",
+   "query": "",
+   "author": "",
+   "page": "",
+   "license": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "size": 455223,
+   "md5": "598735f6db9765daf165f118668b3eb6",
+   "present": true,
+   "archived_at": "2026-12-03 03:52:20"
   }
  ]
 }

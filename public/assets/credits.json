@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 02:21:22",
+ "generated_at": "2026-12-03 04:33:53",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -12,7 +12,12 @@
    "author": "klimkin",
    "page": "https://pixabay.com/videos/id-4926/",
    "license": "Pixabay Content License",
-   "query": "candle flame"
+   "query": "candle flame",
+   "tags": "candle, flame, fire, darkness, combustion, calm, prayer, yellow",
+   "width": 1920,
+   "height": 1080,
+   "duration": 11,
+   "id": 4926
   },
   {
    "md5": "c2743e268cba4532ad789e5bc57ba4af",
@@ -24,7 +29,12 @@
    "author": "klimkin",
    "page": "https://pixabay.com/videos/id-4929/",
    "license": "Pixabay Content License",
-   "query": "candle flame"
+   "query": "candle flame",
+   "tags": "candles, a heart, flame, fire, love, spark off, burns, symbol, red, combustion, valentine",
+   "width": 1920,
+   "height": 1080,
+   "duration": 9,
+   "id": 4929
   },
   {
    "md5": "da067781851f32a098fb0243e4b05591",
@@ -36,7 +46,29 @@
    "author": "Kanenori",
    "page": "https://pixabay.com/videos/id-169951/",
    "license": "Pixabay Content License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "starry sky, mountains, milky way, universe, cloud, city lights, hotakadake, chubu mountain national park, time lapse, japan",
+   "width": 3840,
+   "height": 2160,
+   "duration": 11,
+   "id": 169951
+  },
+  {
+   "md5": "c5f0acc0624d01122ed6fb2253d95286",
+   "size": 3683190,
+   "file": "clouds_sky__18390.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "aerial, aerial shot, clouds, dawn, daylight, dusk, fog, nature, sky, morning, landscape, sunlight",
+   "author": "Nature-Stock-Footage",
+   "page": "https://pixabay.com/videos/id-18390/",
+   "license": "Pixabay Content License",
+   "query": "clouds sky",
+   "tags": "aerial, aerial shot, clouds, dawn, daylight, dusk, fog, nature, sky, morning, landscape, sunlight",
+   "width": 3840,
+   "height": 2160,
+   "duration": 11,
+   "id": 18390
   },
   {
    "md5": "7756b838ed95c597f98b956effeb99f0",
@@ -48,7 +80,12 @@
    "author": "Danil_Shostak",
    "page": "https://pixabay.com/videos/id-31180/",
    "license": "Pixabay Content License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "cane, sunset, light, sun, sky, nature, clouds",
+   "width": 3840,
+   "height": 2160,
+   "duration": 8,
+   "id": 31180
   },
   {
    "md5": "a5953ce258f705d1f1686e5463505c42",
@@ -60,7 +97,12 @@
    "author": "RuslanSikunov",
    "page": "https://pixabay.com/videos/id-118555/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "flowers, chamomile, spring, blue sky, sky, nature, sunny",
+   "width": 3840,
+   "height": 2160,
+   "duration": 20,
+   "id": 118555
   },
   {
    "md5": "27cd1296daadff84c56daafc8593cd1c",
@@ -72,7 +114,12 @@
    "author": "PNA7",
    "page": "https://pixabay.com/videos/id-131620/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "beach, sea, sky, nature",
+   "width": 1920,
+   "height": 1080,
+   "duration": 15,
+   "id": 131620
   },
   {
    "md5": "24e2bd58300e9a02c4c3c9310a202919",
@@ -84,19 +131,12 @@
    "author": "marwan2023",
    "page": "https://pixabay.com/videos/id-137764/",
    "license": "Pixabay Content License",
-   "query": "sky"
-  },
-  {
-   "md5": "a5953ce258f705d1f1686e5463505c42",
-   "size": 48,
-   "file": "sky__173137.mp4",
-   "kind": "video",
-   "provider": "pixabay",
-   "title": "city, sunset, buildings, skyscrapers, towers, moscow, sky, urban, moscow city, panorama",
-   "author": "soultrain",
-   "page": "https://pixabay.com/videos/id-173137/",
-   "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "sky, clouds, sun, sunset",
+   "width": 1920,
+   "height": 1080,
+   "duration": 30,
+   "id": 137764
   },
   {
    "md5": "8db77c798261dba758dcff2b4b1b7bfc",
@@ -108,7 +148,12 @@
    "author": "BlenderTimer",
    "page": "https://pixabay.com/videos/id-188912/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "grass, plants, wind, sunlight, sunshine, sky, nature",
+   "width": 1920,
+   "height": 1080,
+   "duration": 19,
+   "id": 188912
   },
   {
    "md5": "03a448926686efca67d2b0d5efd30188",
@@ -120,7 +165,12 @@
    "author": "MustaKor",
    "page": "https://pixabay.com/videos/id-203511/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "sunset, sky, sun, nature, landscape",
+   "width": 2160,
+   "height": 3840,
+   "duration": 18,
+   "id": 203511
   },
   {
    "md5": "ff9c3315eed0a9eed2bafb20b4891fc0",
@@ -132,7 +182,12 @@
    "author": "helamangile",
    "page": "https://pixabay.com/videos/id-207584/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "leaves, branches, trees, green, bokeh, sky, nature, spring",
+   "width": 3840,
+   "height": 2160,
+   "duration": 15,
+   "id": 207584
   },
   {
    "md5": "6ed1e4139da8422265065f3577924432",
@@ -144,7 +199,12 @@
    "author": "TonyDias7",
    "page": "https://pixabay.com/videos/id-223459/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
+   "width": 3840,
+   "height": 2160,
+   "duration": 25,
+   "id": 223459
   },
   {
    "md5": "620060976efc2e3bedb0962c1ddc1be8",
@@ -156,7 +216,12 @@
    "author": "Yen_2003_tb",
    "page": "https://pixabay.com/videos/id-249475/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "flowers, field, petals, bloom, blossom, spring, flora, garden, sky, sun, nature",
+   "width": 3840,
+   "height": 2160,
+   "duration": 5,
+   "id": 249475
   },
   {
    "md5": "d98908c11402d43133e2a33a599dcdb5",
@@ -168,19 +233,12 @@
    "author": "TonyDias7",
    "page": "https://pixabay.com/videos/id-302098/",
    "license": "Pixabay Content License",
-   "query": "sky"
-  },
-  {
-   "md5": "a5953ce258f705d1f1686e5463505c42",
-   "size": 48,
-   "file": "sky__32975.mp4",
-   "kind": "video",
-   "provider": "pixabay",
-   "title": "plane, sky, airplane, fly, flight",
-   "author": "wserrano",
-   "page": "https://pixabay.com/videos/id-32975/",
-   "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "people, fisherman, fishing, sea, landscape, man, water, sunset, twilight, dusk, sky, ocean, nature, waves, seascape",
+   "width": 3840,
+   "height": 2160,
+   "duration": 28,
+   "id": 302098
   },
   {
    "md5": "561db1c087b1bf03c240bf7d03c93011",
@@ -192,7 +250,12 @@
    "author": "ChristianBodhi",
    "page": "https://pixabay.com/videos/id-376810/",
    "license": "Pixabay Content License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "road, field, sky, nature, trees, blue sky, clouds, summer, harvest, agriculture, path, walk, trek, beautiful, relaxing, forest, exercise, health, peaceful, calm, horizon",
+   "width": 3840,
+   "height": 2160,
+   "duration": 27,
+   "id": 376810
   },
   {
    "md5": "cab7dcb4cff99bd3adb58fed79174945",
@@ -204,7 +267,12 @@
    "author": "tahagem_nin",
    "page": "https://pixabay.com/videos/id-180676/",
    "license": "Pixabay Content License",
-   "query": "sunlight"
+   "query": "sunlight",
+   "tags": "penguins, sea, wild, cute, sunlight, nature",
+   "width": 1920,
+   "height": 1080,
+   "duration": 13,
+   "id": 180676
   },
   {
    "md5": "c5f0acc0624d01122ed6fb2253d95286",
@@ -216,7 +284,12 @@
    "author": "Nature-Stock-Footage",
    "page": "https://pixabay.com/videos/id-18390/",
    "license": "Pixabay Content License",
-   "query": "sunlight rays"
+   "query": "sunlight rays",
+   "tags": "aerial, aerial shot, clouds, dawn, daylight, dusk, fog, nature, sky, morning, landscape, sunlight",
+   "width": 3840,
+   "height": 2160,
+   "duration": 11,
+   "id": 18390
   },
   {
    "md5": "006729ae1cf1e8f21ab29e2fa524bac0",
@@ -228,7 +301,12 @@
    "author": "JoshuaWoroniecki",
    "page": "https://pixabay.com/videos/id-203449/",
    "license": "Pixabay Content License",
-   "query": "sunlight rays"
+   "query": "sunlight rays",
+   "tags": "forest, trees, sunlight, old forest, dark, woods, moss, pacific northwest, light, shine, rays, old, dark forest, green, beautiful, 4k video, sun, morning, nature",
+   "width": 3840,
+   "height": 2160,
+   "duration": 15,
+   "id": 203449
   },
   {
    "md5": "ae87baa1d6c23f35c82d8548f700632d",
@@ -240,7 +318,12 @@
    "author": "Coverr",
    "page": "",
    "license": "Coverr License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "airplane, clouds, surfing, flying, sunset, hours, sky, airline, plane, holiday, travel, beautiful, background, loop, moving, environment, window seat, aeroplane, relaxing",
+   "width": 1920,
+   "height": 1080,
+   "duration": "13.097000",
+   "id": "ihXB5OgKow"
   },
   {
    "md5": "a5b44febb5457ff24599465c769834d7",
@@ -252,7 +335,12 @@
    "author": "Coverr",
    "page": "",
    "license": "Coverr License",
-   "query": "green leaves"
+   "query": "green leaves",
+   "tags": "river, trees, forest, plant, autumn, leaves, nature, background, loop, beautiful, scenery, calm, oasis, peaceful, green screen, yellow, orange, bushes, grass",
+   "width": 1920,
+   "height": 1080,
+   "duration": "11.800000",
+   "id": "BxLxwvKDDY"
   },
   {
    "md5": "d4a327731c60c9d8262ad7a7f9df9743",
@@ -264,7 +352,12 @@
    "author": "Coverr",
    "page": "",
    "license": "Coverr License",
-   "query": "green leaves"
+   "query": "green leaves",
+   "tags": "sunrise, sun, trees, air, happy, serenity, leaf, lights, beauty, landscape, wood, forest, weather, sky, park, plant, summer, spring, warmth, nature, mood, beautiful, peaceful, scenery, leaves, green screen, sunny day, calm, background, loop",
+   "width": 3840,
+   "height": 2160,
+   "duration": "7.840000",
+   "id": "xqjInIc3Ng"
   },
   {
    "md5": "293e748f8f3896663d7c066a99cce90b",
@@ -276,7 +369,12 @@
    "author": "Coverr",
    "page": "",
    "license": "Coverr License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "horse, sky, nature, yellow, mood, cinematic, clouds, dry, wild, trip, white, beautiful, artistic, elegance, animals, wildlife, colorful, background, grass",
+   "width": 1920,
+   "height": 1080,
+   "duration": "11.262000",
+   "id": "PaO9XJuqN5"
   },
   {
    "md5": "6db174dc90803f24e81508cf990abe11",
@@ -288,7 +386,12 @@
    "author": "Raj Kumar  Lamichhane",
    "page": "https://www.pexels.com/video/time-lapse-of-sky-at-sunset-10117656/",
    "license": "Pexels License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "Ambient, Atmospheric, Beauty In Nature, Blue, Celestial, Cloud, Cloud Formation, Cloudscape, Colorful Sky, Dreamy, Dusk, Evening Sky, Meteorology, Nature, Outdoor, Peaceful, Scenic, Serenity, Sky, Sky Watching, Skyline, Skyscape, Time Lapse, Tranquil, Twilight, Vista, Volumetric Clouds, Weather",
+   "width": 1920,
+   "height": 1080,
+   "duration": 10,
+   "id": 10117656
   },
   {
    "md5": "8dec6463046ad23c2ae86827ca0eb4a4",
@@ -300,7 +403,12 @@
    "author": "Larkkid Dung",
    "page": "https://www.pexels.com/video/dynamic-clouds-timelapse-in-bright-blue-sky-33723664/",
    "license": "Pexels License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "Aesthetic, Aesthetic Clouds, Airy, Atmosphere, Beautiful Clouds, Blue Sky, Blue Sky Clouds, Breeze, Calm, Clear Sky, Cloud, Cloud Movement, Cloud Timelapse, Clouds, Clouds Drifting, Clouds Timelapse, Cloudscape, Cumulus, Daytime, Dynamic, Environment, Fluffy Clouds, Nature, Outdoors, Peaceful, Serene, Sky, Sky Timelapse, Sky Video, Timelapse, Timelapse Video, Tranquil, Weather",
+   "width": 1920,
+   "height": 1080,
+   "duration": 9,
+   "id": 33723664
   },
   {
    "md5": "4aaf7b7b7915f3c112d5ac6377c88d1c",
@@ -312,7 +420,12 @@
    "author": "Larkkid Dung",
    "page": "https://www.pexels.com/video/fluffy-cumulus-clouds-in-blue-sky-33767529/",
    "license": "Pexels License",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "Airy, Atmosphere, Billowing, Blue, Blue Sky, Bright, Calm, Celestial, Climate, Cloud Formation, Cloud Watching, Clouds, Cloudscape, Cumulus Clouds, Day, Environment, Fluffy, Fluffy Clouds, Heaven, Heavenly, Natural Beauty, Nature, Outdoors, Peaceful, Puffy, Scenic, Serene, Sky, Sky High, Skyline, Summer, Sunny, Tranquility, Weather, White, White Clouds",
+   "width": 1920,
+   "height": 1080,
+   "duration": 10,
+   "id": 33767529
   },
   {
    "md5": "943c3dcc13712e3ba52b20e7ec549eb1",
@@ -324,7 +437,12 @@
    "author": "",
    "page": "https://www.pexels.com/video/beautiful-cumulus-clouds-in-blue-sky-34321791/",
    "license": "Pexels",
-   "query": "clouds sky"
+   "query": "clouds sky",
+   "tags": "",
+   "width": 1920,
+   "height": 1080,
+   "duration": 10,
+   "id": 34321791
   },
   {
    "md5": "92bbe412391fb90f3e5c5ad6df6fbf80",
@@ -336,7 +454,12 @@
    "author": "Raj  Bala",
    "page": "https://www.pexels.com/video/dramatic-clouds-against-blue-sky-32009450/",
    "license": "Pexels License",
-   "query": "sky"
+   "query": "sky",
+   "tags": "Air Current, Atmosphere, Blue Sky, Clear Sky, Cloud Formations, Cloud Movement, Cloud Watching, Clouds, Cloudscape, Cumulus Clouds, Daylight, Dramatic Clouds, Fluffy Clouds, Majestic Clouds, Meteorology, Natural Beauty, Nature, Outdoor, Outdoor Relaxation, Peaceful, Serene, Sky, Skyscape, Skywatch, Summer Sky, Sunlit Clouds, Tranquil, Weather, White Clouds",
+   "width": 1920,
+   "height": 1080,
+   "duration": 6,
+   "id": 32009450
   },
   {
    "md5": "0b05e6231ffb8fa0e03e9bc657976ef8",
@@ -348,7 +471,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "a473110120840927173331567e31c3d9",
@@ -360,7 +488,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "52d453068bfc9a0489d7554c559f4f07",
@@ -372,7 +505,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "9e57d60ce6e15cc9c7e3f4b2109c0098",
@@ -384,7 +522,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "c472cb93cb99a0ee9d8d97fb1ee41efd",
@@ -396,7 +539,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "efce33bee87a2482098e274a5d211077",
@@ -408,7 +556,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "aa084b447bb6a63665a591ecded80fff",
@@ -420,7 +573,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "03396f879380146a2a0dd3e034e3f415",
@@ -432,7 +590,12 @@
    "author": "本项目",
    "page": "",
    "license": "本机生成，归项目所有",
-   "query": ""
+   "query": "",
+   "tags": "",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "id": null
   },
   {
    "md5": "5615ab430aa830b32f54c6ec449ffc31",
@@ -444,7 +607,12 @@
    "author": "Myriams-Fotos",
    "page": "https://pixabay.com/photos/christmas-background-hands-open-1926414/",
    "license": "Pixabay Content License",
-   "query": "candle"
+   "query": "candle",
+   "tags": "christmas background, hands, open, candle, candlelight, prayer, pray, give, light, flame, open hands, darkness, hope, concept, idea",
+   "width": 4112,
+   "height": 2519,
+   "duration": null,
+   "id": 1926414
   },
   {
    "md5": "8ec5b425942ac589f13f7216230d31d9",
@@ -456,7 +624,12 @@
    "author": "webandi",
    "page": "https://pixabay.com/photos/candle-light-candlelight-flame-2038736/",
    "license": "Pixabay Content License",
-   "query": "candle"
+   "query": "candle",
+   "tags": "candle, light, candlelight, flame, wick, candle wick, wax, incandescent, burn, burning candle, black background, candle, candle, candle, candle, candle, black background",
+   "width": 3607,
+   "height": 2405,
+   "duration": null,
+   "id": 2038736
   },
   {
    "md5": "4a8ee6eb3cd5aa984583e1ff45006bd3",
@@ -468,7 +641,12 @@
    "author": "Craig Adderley",
    "page": "https://www.pexels.com/photo/1652305/",
    "license": "Pexels License",
-   "query": "candle"
+   "query": "candle",
+   "tags": "Ambiance, Atmospheric, Attractive, Bokeh, Burn, Burning, Calm, Candelabra, Candle Pictures, Candle Holder, Candle Wax, Candlelight, Candles, Candlesticks, Cozy, Decoration, Depth Of Field, Evening, Festive, Flame, Glow, Illumination, Indoors, Intimate, Light, Night, Quiet, Romantic Pic, Serene, Shadow, Soft, Warmth, Wax, Wick",
+   "width": 5472,
+   "height": 3648,
+   "duration": null,
+   "id": 1652305
   },
   {
    "md5": "06c0378553cbccc80aaa98a1e2419df9",
@@ -480,7 +658,12 @@
    "author": "Breakingpic",
    "page": "https://www.pexels.com/photo/3219/",
    "license": "Pexels License",
-   "query": "candle"
+   "query": "candle",
+   "tags": "Ambiance, Background, Burning Flame, Candle Pictures, Candlelight, Cozy, Darkness, Decor, Decorative Candles, Evening, Fire, Glow, Home Decor, Illumination, Intimate, Light, Meditative, Mood Lighting, Peaceful Images, Reflection, Relaxation, Romance, Romantic Pic, Romantic Setting, Serene, Soft Focus, Soft Lighting, Tealight, Tranquil, Warm, Zen",
+   "width": 4272,
+   "height": 2848,
+   "duration": null,
+   "id": 3219
   }
  ]
 }

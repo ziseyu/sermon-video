@@ -29,7 +29,7 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -43,6 +43,9 @@ COVERR_1080 = COVERR / "1080"
 PEXELS = PUBLIC / "assets" / "pexels"
 PEXELS_1080 = PEXELS / "1080"
 AI_DIR = PUBLIC / "assets" / "ai"
+YIKE_DIR = PUBLIC / "assets" / "yike"
+YIKE_1080 = YIKE_DIR / "1080"
+YIKE_IMAGES = YIKE_DIR / "images"
 THUMBS = OUT / "thumbs"
 KERNEL_DIR = ROOT / "kaggle" / "imagegen"
 
@@ -122,11 +125,253 @@ def _archived_ids() -> set:
             match = re.search(r"__([0-9A-Za-z_-]+)$", stem)
             media_id = match.group(1) if match else ""
         if media_id and provider:
+            # 本地没有、云盘也确认删了：允许重新下载
+            if item.get("present") is False and item.get("cloud_present") is False:
+                continue
             seen.add((provider, media_id))
             clean = re.sub(r"[^0-9A-Za-z_-]+", "", media_id)
             if clean and clean != media_id:
                 seen.add((provider, clean))
     return seen
+
+
+# ---------------------------------------------------------------- 一刻相册联动
+
+YIKE_BASE = os.environ.get("YIKE_BASE", "http://127.0.0.1:8777").rstrip("/")
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _yike_json(path: str, payload: dict | None = None, timeout: int = 60) -> dict:
+    """调本机一刻相册服务；直连 127.0.0.1，绕过系统代理。"""
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(YIKE_BASE + path, data=data, headers=headers)
+    try:
+        with _LOCAL_OPENER.open(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"一刻相册没响应（{YIKE_BASE}）：{exc}") from exc
+
+
+def _cloud_files(force: bool = False) -> list[dict]:
+    """把云盘文件全量拉一遍（分页）。"""
+    files: list[dict] = []
+    offset = 0
+    for _ in range(100):
+        data = _yike_json(
+            f"/api/files?force={'1' if force else '0'}&offset={offset}&limit=500",
+            timeout=180,
+        )
+        if not data.get("ok"):
+            raise RuntimeError(data.get("error") or "读取一刻相册失败")
+        batch = data.get("files") or []
+        files.extend(batch)
+        if not data.get("has_more") or not batch:
+            break
+        offset += len(batch)
+    return files
+
+
+def _sync_cloud(files: list[dict] | None = None, force: bool = False) -> dict:
+    if archive_mod is None:
+        raise RuntimeError("tools/archive.py 不可用")
+    if files is None:
+        files = _cloud_files(force=force)
+    result = archive_mod.sync_cloud(files)
+    _audit("云盘同步", f"云端 {result['cloud_files']} 个 · 命中 {result['matched']} · 云删 {result['deleted']}")
+    return result
+
+
+def _safe_dest(rel: str) -> Path:
+    target = (PUBLIC / rel).resolve()
+    if PUBLIC.resolve() not in target.parents:
+        raise ValueError("素材路径不合法")
+    return target
+
+
+def _file_md5(path: Path) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _unique_path(dest: Path) -> Path:
+    if not dest.exists():
+        return dest
+    for n in range(1, 1000):
+        candidate = dest.with_name(f"{dest.stem}__yike{n}{dest.suffix}")
+        if not candidate.exists():
+            return candidate
+    raise RuntimeError("同名文件太多，起不出新名字")
+
+
+def _pull_destination(cloud: dict, hit: dict | None) -> tuple[Path, str]:
+    """优先放回档案里的原路径；认不出来就进 assets/yike/。"""
+    if hit and str(hit.get("rel") or "").startswith("assets/"):
+        rel = str(hit["rel"])
+        parent = (PUBLIC / rel).resolve().parent
+        known = (
+            PIXABAY.resolve(), COVERR.resolve(), PEXELS.resolve(),
+            AI_DIR.resolve(), (PUBLIC / "assets" / "backgrounds").resolve(),
+            YIKE_DIR.resolve(),
+        )
+        if any(parent == k or k in parent.parents for k in known):
+            return _safe_dest(rel), rel
+    name = str(cloud.get("name") or "cloud.bin")
+    name = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "cloud.bin"
+    suffix = Path(name).suffix.lower()
+    if cloud.get("kind") == "video" or suffix in (".mp4", ".mov", ".m4v", ".webm", ".mkv"):
+        YIKE_1080.mkdir(parents=True, exist_ok=True)
+        dest = YIKE_1080 / name
+        return _unique_path(dest), f"assets/yike/1080/{dest.name}"
+    YIKE_IMAGES.mkdir(parents=True, exist_ok=True)
+    dest = YIKE_IMAGES / name
+    return _unique_path(dest), f"assets/yike/images/{dest.name}"
+
+
+def _download_cloud(fsid: str, name: str, dest: Path) -> tuple[int, str]:
+    """从一刻相册下载到 dest，返回 (字节数, MD5)。失败不留半截文件。"""
+    url = f"{YIKE_BASE}/api/download?fsid={urllib.parse.quote(str(fsid))}&name={urllib.parse.quote(name)}"
+    part = dest.with_name(dest.name + ".part")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.md5()
+    got = 0
+    try:
+        with _LOCAL_OPENER.open(url, timeout=180) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            with part.open("wb") as fh:
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    digest.update(chunk)
+                    got += len(chunk)
+        if total and got != total:
+            raise RuntimeError(f"下载不完整：{got}/{total} 字节")
+        part.replace(dest)
+        return got, digest.hexdigest()
+    except Exception:
+        part.unlink(missing_ok=True)
+        dest.unlink(missing_ok=True)
+        raise
+
+
+def upload_to_cloud(jid: str, rels: list[str], album: str, tid: str,
+                    remove_after: bool) -> None:
+    failed = 0
+    done = 0
+    for i, rel in enumerate(rels, 1):
+        try:
+            target = _safe_dest(rel)
+            if not target.is_file():
+                raise RuntimeError("本地文件不存在")
+            _log(jid, f"[{i}/{len(rels)}] 上传 {rel}")
+            local_md5 = _file_md5(target)
+            submitted = _yike_json(
+                "/api/upload",
+                {"path": str(target), "album": album, "tid": tid},
+                timeout=60,
+            )
+            if not submitted.get("ok"):
+                raise RuntimeError(submitted.get("error") or "提交上传失败")
+            cloud_job = submitted.get("id")
+            state = "queued"
+            detail = {}
+            for _ in range(2400):          # 最多等 20 分钟
+                detail = (_yike_json(f"/api/job?id={cloud_job}", timeout=30).get("job") or {})
+                state = detail.get("state") or "queued"
+                if state in ("done", "error"):
+                    break
+                time.sleep(0.5)
+            if state != "done":
+                raise RuntimeError(detail.get("message") or f"上传状态 {state}")
+            item = detail.get("result") or {}
+            fsid = str(item.get("fsid") or "")
+            if not fsid:
+                raise RuntimeError("云端没有返回 fsid")
+            if archive_mod is not None:
+                hit = archive_mod.mark_cloud(
+                    fsid,
+                    name=item.get("name") or target.name,
+                    md5=item.get("md5") or local_md5,
+                    size=item.get("size") or target.stat().st_size,
+                    mtime=item.get("mtime") or 0,
+                    uploaded=True,
+                )
+                if hit is None:
+                    _rebuild_archive()
+                    archive_mod.mark_cloud(
+                        fsid, name=item.get("name") or target.name,
+                        md5=item.get("md5") or local_md5, size=item.get("size") or 0,
+                        mtime=item.get("mtime") or 0, uploaded=True,
+                    )
+            _log(jid, f"  云端已收：{item.get('name') or target.name}（fsid {fsid}）")
+            _audit("上传云盘", f"{rel} → fsid {fsid}")
+            done += 1
+            if remove_after:
+                removed = delete_asset(rel)
+                _log(jid, f"  上传成功，已删本地 {', '.join(removed)}")
+                _audit("上传后删本地", "，".join(removed))
+        except Exception as exc:  # noqa: BLE001
+            _log(jid, f"  失败：{exc}")
+            _audit("上传云盘失败", f"{rel} · {exc}")
+            failed += 1
+    _rebuild_archive()
+    _log(jid, f"完成：成功 {done} / 失败 {failed}")
+    _audit("上传云盘完成", f"成功 {done} / 失败 {failed}")
+
+
+def pull_from_cloud(jid: str, items: list[dict]) -> None:
+    if archive_mod is None:
+        raise RuntimeError("tools/archive.py 不可用")
+    payload = archive_mod.load()
+    archive_items = payload.get("items") or []
+    done = failed = skipped = 0
+    for i, cloud in enumerate(items, 1):
+        try:
+            fsid = str(cloud.get("fsid") or "")
+            name = str(cloud.get("name") or "")
+            md5 = str(cloud.get("md5") or "").lower()
+            if not fsid:
+                raise RuntimeError("缺少 fsid")
+            hit = archive_mod._cloud_hit(archive_items, md5=md5, name=name, fsid=fsid)
+            dest, rel = _pull_destination(cloud, hit)
+            if dest.exists():
+                same = bool(md5) and _file_md5(dest) == md5
+                if not md5:
+                    same = dest.stat().st_size == int(cloud.get("size") or 0)
+                if same:
+                    archive_mod.mark_cloud(fsid, name=name, md5=md5,
+                                           size=cloud.get("size") or 0,
+                                           mtime=cloud.get("mtime") or 0)
+                    _log(jid, f"[{i}/{len(items)}] 已在本地 {rel}")
+                    skipped += 1
+                    continue
+                dest = _unique_path(dest)
+                rel = dest.relative_to(PUBLIC).as_posix()
+            _log(jid, f"[{i}/{len(items)}] 拉回 {name} → {rel}")
+            size, got_md5 = _download_cloud(fsid, name, dest)
+            if md5 and got_md5 != md5:
+                dest.unlink(missing_ok=True)
+                raise RuntimeError(f"MD5 不一致（云端 {md5[:10]} / 本地 {got_md5[:10]}）")
+            archive_mod.mark_cloud(fsid, name=name, md5=got_md5,
+                                   size=size, mtime=cloud.get("mtime") or 0)
+            _log(jid, f"  完成 {round(size / 1e6, 1)}MB")
+            _audit("云盘拉回", f"{name} → {rel}")
+            done += 1
+        except Exception as exc:  # noqa: BLE001
+            _log(jid, f"  失败：{exc}")
+            _audit("云盘拉回失败", f"{cloud.get('name') or cloud.get('fsid')} · {exc}")
+            failed += 1
+    _rebuild_archive()
+    _log(jid, f"完成：拉回 {done} / 已在本地 {skipped} / 失败 {failed}")
+    _audit("云盘拉回完成", f"拉回 {done} / 跳过 {skipped} / 失败 {failed}")
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -562,9 +807,33 @@ def _credit_map() -> dict[str, dict]:
     if credits_mod is None:
         return {}
     try:
-        return {r["file"]: r for r in credits_mod.collect()}
+        index = {r["file"]: r for r in credits_mod.collect()}
     except Exception:  # noqa: BLE001
         return {}
+    # 从云盘拉回的文件落在 assets/yike/，manifest 里没有来源；
+    # 档案按 MD5 记得原网站，这里补回去。
+    if archive_mod is not None:
+        try:
+            by_md5 = {
+                str(i.get("md5") or "").lower(): i
+                for i in (archive_mod.load().get("items") or [])
+                if i.get("md5")
+            }
+            for name, record in index.items():
+                if str(record.get("provider") or "") not in ("", "unknown", "yike"):
+                    continue
+                hit = by_md5.get(str(record.get("md5") or "").lower())
+                if not hit or str(hit.get("provider") or "") in ("", "unknown", "yike"):
+                    continue
+                index[name] = {**record, **{
+                    k: hit.get(k) for k in (
+                        "provider", "title", "author", "page", "license",
+                        "query", "tags", "width", "height", "duration",
+                    )
+                }}
+        except Exception:  # noqa: BLE001
+            pass
+    return index
 
 
 def write_credits() -> tuple[Path, list[dict]]:
@@ -583,12 +852,21 @@ def write_credits() -> tuple[Path, list[dict]]:
 
 def library() -> dict:
     credits = _credit_map()
+    cloud_map = {}
+    if archive_mod is not None:
+        try:
+            for record in archive_mod.load().get("items") or []:
+                if record.get("cloud_present"):
+                    cloud_map[str(record.get("file") or "")] = record
+        except Exception:  # noqa: BLE001
+            pass
     videos = []
     for d, rel in (
         (PIXABAY_1080, "assets/pixabay/1080"),
         (COVERR_1080, "assets/coverr/1080"),
         (PEXELS_1080, "assets/pexels/1080"),
         (PUBLIC / "assets" / "backgrounds", "assets/backgrounds"),
+        (YIKE_1080, "assets/yike/1080"),
     ):
         if not d.exists():
             continue
@@ -601,8 +879,10 @@ def library() -> dict:
                 "rel": f"{rel}/{p.name}",
                 "url": f"/media/{rel}/{p.name}",
                 "size_mb": round(st.st_size / 1e6, 1),
+                "cloud": p.name in cloud_map,
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                 "credit": credits.get(p.name) or {},
+                "md5": (credits.get(p.name) or {}).get("md5") or "",
             })
     images = []
     if AI_DIR.exists():
@@ -616,12 +896,15 @@ def library() -> dict:
                 "rel": rel,
                 "url": f"/media/{rel}",
                 "size_mb": round(st.st_size / 1e6, 2),
+                "cloud": p.name in cloud_map,
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                 "credit": credits.get(p.name) or {},
+                "md5": (credits.get(p.name) or {}).get("md5") or "",
             })
     for base, rel_dir in (
         (PIXABAY / "images", "assets/pixabay/images"),
         (PEXELS / "images", "assets/pexels/images"),
+        (YIKE_IMAGES, "assets/yike/images"),
     ):
         if not base.exists():
             continue
@@ -636,8 +919,10 @@ def library() -> dict:
                 "name": p.name, "kind": "image",
                 "rel": rel, "url": f"/media/{rel}",
                 "size_mb": round(st.st_size / 1e6, 2),
+                "cloud": p.name in cloud_map,
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                 "credit": credits.get(p.name) or {},
+                "md5": (credits.get(p.name) or {}).get("md5") or "",
             })
     return {"videos": videos, "images": images}
 
@@ -871,6 +1156,38 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(source_status())
             if path == "/api/yikedrive":
                 return self._json(YIKE_INFO or {"started": False, "url": ""})
+            if path == "/api/yike/status":
+                try:
+                    return self._json({"ok": True, **_yike_json("/api/status", timeout=10)})
+                except Exception as exc:  # noqa: BLE001
+                    return self._json({"ok": False, "error": str(exc)}, 503)
+            if path == "/api/yike/files":
+                try:
+                    force = (qs.get("force") or ["0"])[0] == "1"
+                    offset = max(0, int((qs.get("offset") or ["0"])[0]))
+                    limit = min(120, max(1, int((qs.get("limit") or ["60"])[0])))
+                    summary = None
+                    if (qs.get("sync") or ["1"])[0] == "1":
+                        files = _cloud_files(force=force)
+                        summary = _sync_cloud(files)
+                        total = len(files)
+                    else:
+                        data = _yike_json(
+                            f"/api/files?force={'1' if force else '0'}"
+                            f"&offset={offset}&limit={limit}", timeout=180,
+                        )
+                        files = data.get("files") or []
+                        total = int(data.get("total") or 0)
+                    page = files[offset:offset + limit] if summary is not None else files
+                    return self._json({
+                        "ok": True, "files": page, "total": total,
+                        "offset": offset, "has_more": offset + len(page) < total,
+                        "sync": summary,
+                    })
+                except Exception as exc:  # noqa: BLE001
+                    return self._json(
+                        {"ok": False, "error": f"{type(exc).__name__}: {exc}"}, 502
+                    )
             if path == "/api/credits":
                 dest, records = write_credits()
                 return self._json({
@@ -983,6 +1300,52 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, OSError) as exc:
                     return self._json({"error": str(exc)}, 400)
                 return self._json({"removed": removed})
+
+            if path == "/api/yike/sync":
+                try:
+                    return self._json({"ok": True, **_sync_cloud(force=bool(body.get("force")))})
+                except Exception as exc:  # noqa: BLE001
+                    return self._json({"ok": False, "error": str(exc)}, 502)
+
+            if path == "/api/yike/upload":
+                rels = [str(r) for r in (body.get("rels") or []) if str(r).strip()]
+                if not rels:
+                    return self._json({"error": "没有选中素材"}, 400)
+                album = str(body.get("album") or "")
+                tid = str(body.get("tid") or "")
+                remove_after = bool(body.get("remove_after"))
+                _audit("上传云盘提交", f"{len(rels)} 个 · 删本地={remove_after}")
+                jid = start_callable_job(
+                    "upload",
+                    lambda j: upload_to_cloud(j, rels, album, tid, remove_after),
+                )
+                return self._json({"job": jid})
+
+            if path == "/api/yike/pull":
+                items = body.get("items") or []
+                if not items:
+                    return self._json({"error": "没有选中云盘文件"}, 400)
+                _audit("云盘拉回提交", f"{len(items)} 个")
+                jid = start_callable_job("pull", lambda j: pull_from_cloud(j, items))
+                return self._json({"job": jid})
+
+            if path == "/api/yike/cloud_event":
+                action = str(body.get("action") or "")
+                matched = None
+                if archive_mod is not None:
+                    if action == "upload":
+                        matched = archive_mod.mark_cloud(
+                            str(body.get("fsid") or ""),
+                            name=str(body.get("name") or ""),
+                            md5=str(body.get("md5") or ""),
+                            size=int(body.get("size") or 0),
+                            mtime=int(body.get("mtime") or 0),
+                            uploaded=True,
+                        )
+                    elif action == "delete":
+                        matched = archive_mod.mark_cloud_deleted(str(body.get("fsid") or ""))
+                _audit("云盘事件", f"{action} fsid={body.get('fsid')} 命中={bool(matched)}")
+                return self._json({"ok": True, "matched": bool(matched)})
 
             if path == "/api/gen":
                 prompts = [p for p in (body.get("prompts") or []) if str(p).strip()]

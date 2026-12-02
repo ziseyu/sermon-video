@@ -480,3 +480,63 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 }
 
 .toast.show { opacity: 1; transform: translateY(0); }
+
+/* ---------------- 云盘 ---------------- */
+
+.up-remove-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.up-remove-label input { accent-color: var(--gold); }
+
+.card .card-up {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #1b1405;
+  background: rgba(120, 170, 220, 0.92);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: 0.15s;
+}
+
+.card:hover .card-up { opacity: 1; }
+.card .card-up:hover { background: #8fc0e8; }
+.card .card-up:disabled { background: rgba(111, 191, 139, 0.9); color: #08130c; cursor: default; }
+
+.card .cloud-badge {
+  left: 8px;
+  right: auto;
+  bottom: 8px;
+}
+
+#cloud-files .card .card-pull {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: #1b1405;
+  background: rgba(212, 168, 74, 0.92);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: 0.15s;
+}
+
+#cloud-files .card:hover .card-pull { opacity: 1; }
+#cloud-files .card .card-pull:disabled {
+  background: rgba(111, 191, 139, 0.9);
+  color: #08130c;
+  cursor: default;
+  opacity: 1;
+}

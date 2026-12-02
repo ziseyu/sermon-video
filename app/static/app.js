@@ -12,12 +12,16 @@ const state = {
   pollTimer: null,
   saveTimer: null,
   searchInfo: null,
+  cloudFiles: [],
+  cloudSync: null,
+  cloudTotal: 0,
+  cloudHasMore: false,
 };
 
 const $ = (s) => document.querySelector(s);
 const PROVIDER_NAMES = {
   pixabay: 'Pixabay', coverr: 'Coverr', pexels: 'Pexels',
-  ai: 'AI 生成', unknown: '来源未知',
+  ai: 'AI 生成', yike: '一刻相册回传', unknown: '来源未知',
 };
 const providerName = (p) => PROVIDER_NAMES[p] || p || '素材源';
 const el = (tag, cls, text) => {
@@ -121,6 +125,7 @@ function switchTab(name) {
   if (name === 'materials') loadLibrary();
   if (name === 'generate') loadLibrary();
   if (name === 'jobs') loadActions();
+  if (name === 'yike') loadCloud();
 }
 
 document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -395,6 +400,18 @@ function renderLibrary(sel, videos, images) {
       media.loading = 'lazy';
     }
     card.appendChild(media);
+    if (it.cloud) card.appendChild(el('div', 'badge cloud-badge', '☁ 云盘'));
+
+    const up = el('button', 'card-up', it.cloud ? '已上传' : '上传');
+    up.disabled = !!it.cloud;
+    up.title = it.cloud
+      ? '这条已经在一刻相册里'
+      : '上传这条到一刻相册（勾选「上传后删本地」才会删本地）';
+    up.onclick = async (ev) => {
+      ev.stopPropagation();
+      await uploadOne(it);
+    };
+    card.appendChild(up);
 
     const meta = el('div', 'meta');
     meta.appendChild(el('div', 'title', it.name));
@@ -421,12 +438,12 @@ function renderLibrary(sel, videos, images) {
     meta.appendChild(srcRow);
     card.appendChild(meta);
 
-    if (it.kind === 'video') {
+    {
       const del = el('button', 'card-del', '删除');
-      del.title = '删除这条视频（原文件和 1080p 一起删，不能恢复）';
+      del.title = '删除这条素材（本地文件一起删，不能恢复；档案记录会保留）';
       del.onclick = async (ev) => {
         ev.stopPropagation();
-        if (!confirm(`删除 ${it.name}？原文件和 1080p 版本都会删掉，不能恢复。`)) return;
+        if (!confirm(`删除 ${it.name}？本地文件会删掉，不能恢复（档案记录会保留）。`)) return;
         try {
           await api('/api/delete', {
             method: 'POST',
@@ -443,6 +460,146 @@ function renderLibrary(sel, videos, images) {
 
     card.onclick = () => window.open(it.url, '_blank');
     box.appendChild(card);
+  }
+}
+
+async function uploadOne(it) {
+  const removeAfter = !!$('#up-remove')?.checked;
+  if (removeAfter && !confirm(`上传成功后删除本地文件？\n${it.name}\n云盘里仍保留一份。`)) return;
+  try {
+    const res = await api('/api/yike/upload', {
+      method: 'POST',
+      body: JSON.stringify({ rels: [it.rel], remove_after: removeAfter }),
+    });
+    toast('开始上传：' + it.name);
+    switchTab('jobs');
+    watchJob(res.job, '上传云盘');
+  } catch (e) {
+    toast('上传失败：' + e.message);
+  }
+}
+
+// ---------------------------------------------------------------- 云盘
+
+async function loadCloud(sync = true, force = false, append = false) {
+  const box = $('#cloud-files');
+  const hint = $('#cloud-status');
+  if (!box) return;
+  const offset = append ? (state.cloudFiles || []).length : 0;
+  if (hint) {
+    hint.textContent = append ? '继续读取…'
+      : (force ? '重新读取全部云盘，可能要几分钟…' : '读取云盘…');
+  }
+  try {
+    const data = await api(
+      '/api/yike/files?sync=' + (sync ? 1 : 0)
+      + '&force=' + (force ? 1 : 0)
+      + '&offset=' + offset + '&limit=60'
+    );
+    const page = data.files || [];
+    state.cloudFiles = append ? [...(state.cloudFiles || []), ...page] : page;
+    state.cloudSync = data.sync || state.cloudSync;
+    state.cloudTotal = data.total || state.cloudFiles.length;
+    state.cloudHasMore = Boolean(data.has_more);
+    renderCloud();
+    updateCloudMore();
+    if (hint) {
+      const s = data.sync || state.cloudSync;
+      const shown = `已显示 ${state.cloudFiles.length}/${state.cloudTotal}`;
+      hint.textContent = s
+        ? `${shown} · 档案命中 ${s.matched} · 云删 ${s.deleted} · 仅云盘 ${s.cloud_only} · 两处都没有 ${s.missing}`
+        : shown;
+    }
+  } catch (e) {
+    if (hint) hint.textContent = '云盘读取失败：' + e.message;
+    if (!append) {
+      box.innerHTML = '';
+      box.appendChild(el('div', 'empty', '一刻相册没连上。先确认 8777 在跑、Cookie 没过期。'));
+    }
+  }
+}
+
+function updateCloudMore() {
+  const btn = $('#btn-cloud-more');
+  if (btn) btn.classList.toggle('hidden', !state.cloudHasMore);
+}
+
+async function syncCloud() {
+  try {
+    const s = await api('/api/yike/sync', { method: 'POST' });
+    state.cloudSync = s;
+    toast(`同步完成：命中 ${s.matched}，云删 ${s.deleted}`);
+    await loadCloud(false);
+  } catch (e) {
+    toast('同步失败：' + e.message);
+  }
+}
+
+function renderCloud() {
+  const box = $('#cloud-files');
+  if (!box) return;
+  box.innerHTML = '';
+  const files = state.cloudFiles || [];
+  if (!files.length) {
+    box.appendChild(el('div', 'empty', '云盘里还没有文件'));
+    return;
+  }
+  const localByMd5 = new Set();
+  const lib = state.library || { videos: [], images: [] };
+  for (const it of [...(lib.videos || []), ...(lib.images || [])]) {
+    if (it.md5) localByMd5.add(String(it.md5).toLowerCase());
+  }
+  for (const it of files) {
+    const card = el('div', 'card');
+    const img = el('img', 'thumb');
+    img.loading = 'lazy';
+    let thumb = it.thumb || '';
+    if (thumb.startsWith('//')) thumb = 'https:' + thumb;
+    img.src = thumb ? 'http://127.0.0.1:8777/api/thumb?u=' + encodeURIComponent(thumb) : '';
+    img.onerror = () => { img.style.opacity = 0.15; };
+    card.appendChild(img);
+
+    const local = it.md5 && localByMd5.has(String(it.md5).toLowerCase());
+    if (local) card.appendChild(el('div', 'badge cloud-badge', '已在素材库'));
+
+    const pull = el('button', 'card-pull', local ? '已在本地' : '拉回');
+    pull.disabled = !!local;
+    pull.title = local ? '这条内容已经在素材库里' : '下载回素材库，并按 MD5 并回档案';
+    pull.onclick = async (ev) => {
+      ev.stopPropagation();
+      await pullCloud(it);
+    };
+    card.appendChild(pull);
+
+    const meta = el('div', 'meta');
+    meta.appendChild(el('div', 'title', it.name || '未命名'));
+    const bits = [];
+    if (it.size) bits.push(`${(Number(it.size) / 1e6).toFixed(1)}MB`);
+    if (it.mtime) bits.push(new Date(Number(it.mtime) * 1000).toLocaleString());
+    bits.push(it.kind === 'video' ? '视频' : '图片');
+    meta.appendChild(el('div', '', bits.join(' · ')));
+    card.appendChild(meta);
+    card.onclick = () => {
+      if (it.kind === 'video') window.open(`http://127.0.0.1:8777/api/stream?fsid=${encodeURIComponent(it.fsid)}`, '_blank');
+    };
+    box.appendChild(card);
+  }
+}
+
+async function pullCloud(it) {
+  try {
+    const res = await api('/api/yike/pull', {
+      method: 'POST',
+      body: JSON.stringify({ items: [{
+        fsid: it.fsid, name: it.name, md5: it.md5,
+        size: it.size, mtime: it.mtime, kind: it.kind,
+      }] }),
+    });
+    toast('开始拉回：' + (it.name || it.fsid));
+    switchTab('jobs');
+    watchJob(res.job, '云盘拉回');
+  } catch (e) {
+    toast('拉回失败：' + e.message);
   }
 }
 
@@ -536,6 +693,9 @@ async function afterJob(action) {
   if (action === 'download') {
     state.selected.clear();
     updateSelBar();
+  }
+  if (action === 'upload' || action === 'pull') {
+    loadCloud(false);
   }
   if (action === 'preview' && state.episodeName) {
     const box = $('#compose-preview');
@@ -921,6 +1081,9 @@ $('#btn-render-cloud').onclick = () => runStudio('render', 'github');
 $('#btn-render-local').onclick = () => runStudio('render', 'local');
 $('#btn-clear-log').onclick = () => { $('#log').textContent = ''; state.lastLogLen = 0; };
 $('#btn-refresh-actions').onclick = loadActions;
+$('#btn-cloud-refresh').onclick = () => loadCloud(true, true);
+$('#btn-cloud-sync').onclick = syncCloud;
+$('#btn-cloud-more').onclick = () => loadCloud(false, false, true);
 
 async function loadYike() {
   const link = $('#yike-link');
@@ -939,6 +1102,6 @@ async function loadYike() {
 (async function init() {
   await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions()]);
   const h = (location.hash || '').replace('#', '');
-  if (['materials', 'generate', 'compose', 'jobs'].includes(h)) switchTab(h);
+  if (['materials', 'generate', 'compose', 'yike', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();
 })();

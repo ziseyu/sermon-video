@@ -45,6 +45,7 @@
 | ① 找素材 | 视频/图片 × Pixabay / Coverr / Pexels 搜索 → 悬停播放 / 缩略图墙 → 勾选 → 批量下载（视频转 1080p，图片原样），卡片右上角也可单独下载；支持分页「加载更多」，已存档的标角标且不可重复下载，素材卡片可删除 | `GET /api/search`（`kind`、`page_start`）、`GET /api/sources`、`POST /api/download`（`kind`）、`POST /api/delete`、`GET /api/archive`、`GET /api/archive.json` |
 | ② 生成图片 | 一行一条画面描述 → 推 Kaggle SDXL 出图 → 自动落到 `public/assets/ai/` | `POST /api/gen` |
 | ③ 合成视频 | 选/新建一期，卡片式编辑镜头，每个镜头有**背景缩略图**，可选素材库任一视频/AI 图 | `PUT /api/episode/<名>` |
+| ④ 云盘 | 分页浏览一刻相册，卡片「拉回」进素材库；同步云端删除/上传状态到档案 | `GET /api/yike/status`、`GET /api/yike/files`、`POST /api/yike/sync`、`POST /api/yike/pull`、`POST /api/yike/upload`、`POST /api/yike/cloud_event` |
 | 任务 | 轮询作业输出，实时日志；下方「操作记录」看搜索/下载/删除流水 | `GET /api/job/<id>`、`GET /api/actions`、`GET /api/actions.log` |
 
 关键实现点：
@@ -86,6 +87,13 @@
   注意 48 字节残包不算素材，重建时会剔除。
 - **操作日志**：`_audit()` 追加到 `out/actions.log`（搜索 / 下载提交 / 完成 / 删除 / 导出署名 /
   Kaggle 出图）。`GET /api/actions` 返回末 400 行，`/api/actions.log` 下附件；任务页可直接看。
+- **一刻相册联动**：工作台通过 `YIKE_BASE`（默认 `http://127.0.0.1:8777`）调网盘服务，
+  用 `ProxyHandler({})` 直连、绕过系统代理。上传用网盘自己的 `/api/upload`（本地绝对路径），
+  轮询 job 到 `done` 才写 `cloud_fsid` 并（可选）删本地——失败绝不删。`/api/yike/files`
+  默认读网盘缓存并分页（账户 6000+ 文件），`force=1` 才重新全量列目录（可能几分钟）。
+  网盘的 `handle_delete` 与上传完成会 POST `/api/yike/cloud_event`，工作台即时更新档案；
+  官方 App 里的删除要等手动「同步档案」。拉回文件优先放回档案里的原 `rel`，认不出落
+  `assets/yike/1080|images`，按 MD5 并回原来源。
 
 ### 已知没做的
 

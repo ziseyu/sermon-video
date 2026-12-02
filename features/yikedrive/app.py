@@ -1,10 +1,12 @@
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
 import threading
 import time
+import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +30,21 @@ JOBS = {}
 LOCK = threading.Lock()
 CACHE = {}
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+WORKBENCH_URL = os.environ.get("SERMON_BASE", "http://127.0.0.1:8975").rstrip("/")
+_NOTIFY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def notify_workbench(payload):
+    """把上传/删除事件告诉工作台，让它更新 archive.json；工作台没开就算了。"""
+    try:
+        request = urllib.request.Request(
+            WORKBENCH_URL + "/api/yike/cloud_event",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        _NOTIFY.open(request, timeout=3).read()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def api_headers():
@@ -403,7 +420,9 @@ def set_job(job_id, **fields):
         JOBS[job_id].update(fields)
 
 
-def upload_worker(job_id, path, album_id="", tid="", upload_name=None, remove_after=False):
+def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
+                  remove_after=False, always_remove=False):
+    ok = False
     try:
         path = Path(path)
         if not path.is_file():
@@ -443,7 +462,12 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None, remove_af
         if return_type in (2, 3) and ticket.get("data"):
             item = parse_item(ticket["data"])
             cache_prepend(item, album_id, tid)
+            ok = True
             set_job(job_id, state="done", done=size, result=item, message="秒传完成")
+            notify_workbench({
+                "action": "upload", "fsid": item.get("fsid"), "name": item.get("name") or name,
+                "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
+            })
             return
         upload_id = ticket.get("uploadid")
         if return_type != 1 or not upload_id:
@@ -495,11 +519,16 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None, remove_af
             raise RuntimeError(f"合并失败：errno={created.get('errno')} {created.get('error_msg', '')}")
         item = parse_item(created.get("data") or {})
         cache_prepend(item, album_id, tid)
+        ok = True
         set_job(job_id, state="done", done=size, result=item, message="上传完成")
+        notify_workbench({
+            "action": "upload", "fsid": item.get("fsid"), "name": item.get("name") or name,
+            "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
+        })
     except Exception as error:
         set_job(job_id, state="error", message=str(error))
     finally:
-        if remove_after:
+        if remove_after and (always_remove or ok):
             try:
                 Path(path).unlink()
             except OSError:
@@ -670,7 +699,7 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(
             target=upload_worker,
             daemon=True,
-            args=(job_id, str(temp), query.get("album", ""), query.get("tid", ""), name, True),
+            args=(job_id, str(temp), query.get("album", ""), query.get("tid", ""), name, True, True),
         ).start()
         return self.send_json({"ok": True, "id": job_id})
 
@@ -775,6 +804,7 @@ class Handler(BaseHTTPRequestHandler):
         if not fsid:
             raise RuntimeError("缺少 fsid")
         delete_file(fsid)
+        notify_workbench({"action": "delete", "fsid": str(fsid)})
         return self.send_json({"ok": True})
 
 

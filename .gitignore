@@ -29,6 +29,8 @@ public/assets/ai/**
 public/assets/story/**
 public/assets/illustrated/**
 public/assets/pexels/**
+# 从一刻相册拉回的私人素材，不进仓库
+public/assets/yike/**
 
 features/yikedrive/session.json
 features/yikedrive/cache/**
