@@ -3,6 +3,31 @@
 > 这份文档记录项目「为什么这么设计」「怎么跑」「踩过哪些坑」。
 > 会话重开后先读这里，再看 README.md。
 
+## 合并：故事手绘 + 插画动效（2026-12-02 上午）
+
+两个功能由另一个 AI 在独立快照里开发（基线 `ddf842b`），我用**流程 B** 合并进来：
+
+- 宿主里 `app/server.py` / `index.html` / `style.css` 已经被工作台改造改过，
+  `two-features-combined.patch` 和 `two-features-host-wiring.patch` 都 `git apply --check` 失败。
+- 做法：两个功能 ZIP 整包解压 → `src/Root.tsx` 单独 `git apply --include` → 剩下三个宿主文件
+  按 `AI-MERGE-BRIEF.md` 手工接线。旧代码一行没删。
+- 回退点：`git tag pre-merge-backup`（=1fe5100）。
+
+新增的两条产品线（都是 1920×1080 / 30fps / 无音轨）：
+
+| 页面 | 功能目录 | Remotion composition | 数据目录 | Kaggle kernel |
+|---|---|---|---|---|
+| `/story` | `features/story_to_handdrawn/` + `src/story/` | `StoryVideo` | `stories/`、`public/assets/story/` | 复用 `selieyi/sermon-imagegen`（**会写共享的 `kaggle/imagegen/prompts.json`，别和旧出图页同时提交**） |
+| `/illustrated` | `features/clean_illustration_motion/` + `src/illustrated/` | `IllustratedVideo` | `illustrated_stories/`、`public/assets/illustrated/` | 独立 `selieyi/sermon-clean-illustration` |
+
+验证过的：`python -m compileall -q app features`、`npx tsc --noEmit` 都过；
+`/`、`/story`、`/illustrated`、`/api/story/list`、`/api/illustrated/list` 全 200；
+`npx remotion compositions` 里五个都在（VerseSlide / SermonVideo / TestBg / StoryVideo / IllustratedVideo）；
+两个 still 渲染成功（`out/story/merge-check.png`、`out/illustrated/merge-check.png`）。
+
+⚠ 本机磁盘吃紧：C 只剩 ~4.4G、**D 只剩 ~575MB**。Remotion 打包会往 TEMP 复制整个 `public/`
+（407MB），所以跑 `npx remotion ...` 前要先 `export TEMP=D:/Temp` 并清掉旧 bundle。
+
 ## 最新进展（2026-12-02 凌晨）
 
 ### 界面推翻重做：从「期数编辑器」改成「素材工作台」
