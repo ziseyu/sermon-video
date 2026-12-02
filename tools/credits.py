@@ -172,6 +172,38 @@ def collect() -> list[dict]:
                 "license": SOURCES["ai"]["license"], "query": "",
             })
 
+    # Pixabay / Pexels 搜到的图片
+    for provider in ("pixabay", "pexels"):
+        base = ASSETS / provider / "images"
+        if not base.exists():
+            continue
+        index: dict[str, dict] = {}
+        manifest = base / "manifest.json"
+        if manifest.exists():
+            try:
+                for item in json.loads(manifest.read_text(encoding="utf-8")):
+                    name = str(item.get("file") or "")
+                    if name:
+                        index[name] = item
+            except json.JSONDecodeError:
+                pass
+        for path in sorted(base.iterdir()):
+            if path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+                continue
+            if path.stat().st_size < 1024:
+                continue
+            hit = index.get(path.name, {})
+            records.append({
+                "file": path.name, "kind": "image", "provider": provider,
+                "rel": f"assets/{provider}/images/{path.name}",
+                "size": path.stat().st_size, "md5": md5_of(path),
+                "title": hit.get("title") or hit.get("tags") or "",
+                "author": hit.get("user") or "",
+                "page": hit.get("pageURL") or "",
+                "license": SOURCES.get(provider, {}).get("license", ""),
+                "query": hit.get("query") or "",
+            })
+
     return records
 
 

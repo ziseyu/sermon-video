@@ -63,6 +63,10 @@ try:
     import credits as credits_mod  # noqa: E402
 except Exception:  # noqa: BLE001
     credits_mod = None
+try:
+    import http_download  # noqa: E402
+except Exception:  # noqa: BLE001
+    http_download = None
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -192,24 +196,42 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "clip"
 
 
+def _page_count(total: int, per: int) -> int:
+    return max(1, -(-int(total or 0) // max(1, per)))
+
+
 def search_materials(
     q: str,
     min_dur: float,
     max_dur: float,
     target: float,
     provider: str = "pixabay",
-) -> list[dict]:
+    *,
+    kind: str = "video",
+    page_start: int = 1,
+    pages: int | None = None,
+) -> dict:
+    """返回 {items, page_start, pages, total_pages, total_results}。"""
+    start = max(1, int(page_start))
+    kind = "image" if kind == "image" else "video"
+
     if provider == "coverr":
+        if kind == "image":
+            raise RuntimeError("Coverr 只有视频，没有图片素材；图片请选 Pixabay 或 Pexels")
         if cr is None:
             raise RuntimeError("tools/fetch_coverr.py 不可用")
         key = cr.read_key()          # 没配 key 时抛带指引的 RuntimeError
         opener = cr.make_opener(None)
-        # 每页 50 条、翻 2 页；之前只取 20 条，时长一筛就只剩个位数
-        candidates, _total = cr.search(
+        n = pages or 2
+        candidates, total = cr.search(
             opener, key, q, min_dur, max_dur, target,
-            page_size=50, pages=2,
+            page_size=50, pages=n, start_page=start,
         )
-        return [cr.item_from_hit(hit) for _score, hit in candidates]
+        return {
+            "items": [cr.item_from_hit(hit) for _score, hit in candidates],
+            "page_start": start, "pages": n,
+            "total_pages": _page_count(total, 50), "total_results": total,
+        }
 
     if provider == "pexels":
         if px is None:
@@ -219,10 +241,16 @@ def search_materials(
                 "缺少浏览器依赖：pip install cloakbrowser（推荐）或 pip install playwright"
             )
         # 搜索页缓慢（真实浏览器 ~10s/页）；每页只剩 8~12 条横屏，翻 4 页才够看
-        return px.search(
-            q, max_width=1920, pages=4,
+        n = pages or (6 if kind == "video" else 4)
+        rows, info = px.search(
+            q, max_width=1920, pages=n, start_page=start, kind=kind, meta=True,
             min_dur=min_dur, max_dur=max_dur, target=target,
         )
+        return {
+            "items": rows, "page_start": start, "pages": n,
+            "total_pages": max(1, int(info.get("total_pages") or 1)),
+            "total_results": int(info.get("total_results") or len(rows)),
+        }
 
     if provider != "pixabay":
         raise RuntimeError("未知素材源")
@@ -230,8 +258,18 @@ def search_materials(
         raise RuntimeError("tools/fetch_pixabay.py 不可用")
     key = pb.read_key()
     opener = pb.make_opener(None)
-    # 每页 50 条，翻 3 页 ≈ 150 条原始候选；之前只拿第 1 页，筛完就少
-    candidates, _total = pb.search(opener, key, q, min_dur, max_dur, target, pages=3)
+    if kind == "image":
+        n = pages or 3
+        rows, total = pb.search_images(opener, key, q, pages=n, start_page=start)
+        return {
+            "items": rows, "page_start": start, "pages": n,
+            "total_pages": _page_count(total, 50), "total_results": total,
+        }
+    # 每页 50 条，翻 3 页 ≈ 150 条原始候选；翻页由界面「加载更多」补
+    n = pages or 3
+    candidates, total = pb.search(
+        opener, key, q, min_dur, max_dur, target, pages=n, start_page=start
+    )
     out = []
     for _score, hit, variant in candidates:
         videos = hit.get("videos") or {}
@@ -253,7 +291,11 @@ def search_materials(
             "size_mb": round((variant.get("size") or 0) / 1e6, 1),
             "url": variant.get("url"),
         })
-    return out
+    return {
+        "items": out, "page_start": start, "pages": n,
+        "total_pages": min(_page_count(total, 50), 10),
+        "total_results": total,
+    }
 
 
 def source_status() -> dict:
@@ -313,12 +355,64 @@ def fetch_thumb(url: str) -> Path:
     return dest
 
 
+IMAGE_DIRS = {"pixabay": PIXABAY / "images", "pexels": PEXELS / "images"}
+
+
+def _download_images(jid: str, items: list[dict], query: str, provider: str) -> None:
+    if provider not in IMAGE_DIRS:
+        raise RuntimeError("这个素材源没有图片素材")
+    if http_download is None:
+        raise RuntimeError("tools/http_download.py 不可用")
+    directory = IMAGE_DIRS[provider]
+    directory.mkdir(parents=True, exist_ok=True)
+    manifest_path = directory / "manifest.json"
+    manifest = []
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            manifest = []
+    known = {m.get("file") for m in manifest}
+    slug = _slug(query)
+    failed = 0
+    for i, it in enumerate(items, 1):
+        media_id = re.sub(r"[^0-9A-Za-z_-]+", "", str(it.get("id") or "")) or "img"
+        name = f"{slug}__{media_id}.jpg"
+        dest = directory / name
+        if name in known or dest.exists():
+            _log(jid, f"[{i}/{len(items)}] 已存在 {name}")
+            continue
+        _log(jid, f"[{i}/{len(items)}] 下载图片 {name}  {it.get('width')}x{it.get('height')}")
+        try:
+            http_download.fetch(None, it["url"], dest)
+        except Exception as exc:  # noqa: BLE001
+            _log(jid, f"  失败：{exc}")
+            failed += 1
+            continue
+        manifest.append({
+            "file": name, "provider": provider, "query": query, "kind": "image",
+            "id": it.get("id"), "title": it.get("title"),
+            "pageURL": it.get("pageURL"), "user": it.get("user"),
+            "tags": it.get("tags"), "width": it.get("width"),
+            "height": it.get("height"), "bytes": dest.stat().st_size,
+        })
+        known.add(name)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if failed:
+        _log(jid, f"有 {failed} 个图片下载失败")
+    _log(jid, "完成")
+
+
 def download_items(
     jid: str,
     items: list[dict],
     query: str,
     provider: str = "pixabay",
+    kind: str = "video",
 ) -> None:
+    if kind == "image":
+        _download_images(jid, items, query, provider)
+        return
     module = {"pixabay": pb, "coverr": cr, "pexels": px}.get(provider)
     directory = {"pixabay": PIXABAY, "coverr": COVERR, "pexels": PEXELS}.get(provider)
     if module is None or directory is None:
@@ -452,6 +546,26 @@ def library() -> dict:
                 "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                 "credit": credits.get(p.name) or {},
             })
+    for base, rel_dir in (
+        (PIXABAY / "images", "assets/pixabay/images"),
+        (PEXELS / "images", "assets/pexels/images"),
+    ):
+        if not base.exists():
+            continue
+        for p in sorted(base.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+            if p.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+                continue
+            st = p.stat()
+            if st.st_size < 1024:
+                continue
+            rel = f"{rel_dir}/{p.name}"
+            images.append({
+                "name": p.name, "kind": "image",
+                "rel": rel, "url": f"/media/{rel}",
+                "size_mb": round(st.st_size / 1e6, 2),
+                "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+                "credit": credits.get(p.name) or {},
+            })
     return {"videos": videos, "images": images}
 
 
@@ -482,6 +596,21 @@ def delete_asset(rel: str) -> list[str]:
             except json.JSONDecodeError:
                 items = []
             kept = [m for m in items if m.get("file") != name]
+            if len(kept) != len(items):
+                manifest.write_text(
+                    json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+
+    # assets/<provider>/images/name.jpg → 清图片 manifest
+    if (len(parts) == 4 and parts[0] == "assets" and parts[2] == "images"
+            and parts[1] in ("pixabay", "pexels")):
+        manifest = PUBLIC / "assets" / parts[1] / "images" / "manifest.json"
+        if manifest.exists():
+            try:
+                items = json.loads(manifest.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                items = []
+            kept = [m for m in items if m.get("file") != parts[3]]
             if len(kept) != len(items):
                 manifest.write_text(
                     json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -624,15 +753,24 @@ class Handler(BaseHTTPRequestHandler):
                 if not q:
                     return self._json({"error": "缺少关键词"}, 400)
                 provider = (qs.get("provider") or ["pixabay"])[0].strip().lower()
+                kind = (qs.get("kind") or ["video"])[0].strip().lower()
+                if kind not in ("video", "image"):
+                    kind = "video"
+                try:
+                    page_start = int((qs.get("page_start") or ["1"])[0])
+                    page_count = int((qs.get("pages") or ["0"])[0]) or None
+                except ValueError:
+                    page_start, page_count = 1, None
                 if provider not in ("pixabay", "coverr", "pexels"):
                     return self._json({"error": "未知素材源"}, 400)
                 try:
-                    items = search_materials(
+                    result = search_materials(
                         q,
                         float((qs.get("min_dur") or ["5"])[0]),
                         float((qs.get("max_dur") or ["30"])[0]),
                         float((qs.get("target") or ["10"])[0]),
-                        provider=provider,
+                        provider=provider, kind=kind,
+                        page_start=page_start, pages=page_count,
                     )
                 except Exception as exc:  # noqa: BLE001
                     # 网络抖动（代理半截响应）之类也回给前端，别让界面只看到 500
@@ -640,7 +778,7 @@ class Handler(BaseHTTPRequestHandler):
                         {"error": f"{type(exc).__name__}: {exc}"}, 400
                     )
                 return self._json(
-                    {"query": q, "provider": provider, "items": items}
+                    {"query": q, "provider": provider, "kind": kind, **result}
                 )
             if path == "/api/sources":
                 return self._json(source_status())
@@ -721,9 +859,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "没有选中素材"}, 400)
                 if provider not in ("pixabay", "coverr", "pexels"):
                     return self._json({"error": "未知素材源"}, 400)
+                kind = str(body.get("kind") or "video").lower()
+                if kind not in ("video", "image"):
+                    kind = "video"
                 jid = start_callable_job(
                     "download",
-                    lambda j: download_items(j, items, query, provider),
+                    lambda j: download_items(j, items, query, provider, kind),
                 )
                 return self._json({"job": jid})
 

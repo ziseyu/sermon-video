@@ -45,6 +45,7 @@ ASSETS = ROOT / "public" / "assets" / "pixabay"
 MANIFEST = ASSETS / "manifest.json"
 KEY_FILE = ROOT / "tools" / "pixabay_key.txt"
 API = "https://pixabay.com/api/videos/"
+IMAGE_API = "https://pixabay.com/api/"
 
 RATE_LIMIT_SEC = 0.75  # 官方限制 100 次 / 60 秒，留足余量
 UA = "sermon-video-fetcher/1.0"
@@ -158,17 +159,18 @@ def score(hit: dict, v: dict, target: float) -> float:
 
 
 def search(opener, key: str, query: str, min_dur: float, max_dur: float, target: float,
-           *, pages: int = 1):
+           *, pages: int = 1, start_page: int = 1):
     """翻 pages 页（每页 50 条，Pixabay 单页上限），筛完再排序返回候选。
 
     之前只取第 1 页，热门关键词也就 20~30 条能过时长筛选，看着像「没素材」。
     """
     per_page = 50
+    start_page = max(1, int(start_page))
     pages = max(1, min(int(pages), 10))
     seen: set = set()
     hits: list[dict] = []
     total = 0
-    for page in range(1, pages + 1):
+    for page in range(start_page, start_page + pages):
         params = {
             "key": key,
             "q": query,
@@ -213,6 +215,58 @@ def search(opener, key: str, query: str, min_dur: float, max_dur: float, target:
 
     candidates.sort(key=lambda x: x[0], reverse=True)
     return candidates, total or len(hits)
+
+
+def search_images(opener, key: str, query: str, *, pages: int = 1,
+                  start_page: int = 1) -> tuple[list[dict], int]:
+    """图片搜索（Pixabay photo API）。返回 (rows, totalHits)。"""
+    per_page = 50
+    start_page = max(1, int(start_page))
+    pages = max(1, min(int(pages), 10))
+    seen: set = set()
+    rows: list[dict] = []
+    total = 0
+    for page in range(start_page, start_page + pages):
+        params = {
+            "key": key, "q": query, "lang": "en",
+            "image_type": "photo", "orientation": "horizontal",
+            "min_width": 1280, "safesearch": "true",
+            "order": "popular", "per_page": per_page, "page": page,
+        }
+        try:
+            data = get_json(opener, IMAGE_API + "?" + urllib.parse.urlencode(params))
+        except Exception:
+            if rows:
+                break
+            raise
+        total = int(data.get("totalHits") or total)
+        batch = data.get("hits") or []
+        for hit in batch:
+            hid = hit.get("id")
+            if hid in seen:
+                continue
+            seen.add(hid)
+            rows.append({
+                "id": hid,
+                "provider": "pixabay",
+                "kind": "image",
+                "title": hit.get("tags") or "",
+                "tags": hit.get("tags") or "",
+                "user": hit.get("user") or "",
+                "pageURL": hit.get("pageURL") or "",
+                "thumb": hit.get("webformatURL") or hit.get("previewURL") or "",
+                "url": (hit.get("fullHDURL") or hit.get("imageURL")
+                        or hit.get("largeImageURL") or hit.get("webformatURL") or ""),
+                "width": hit.get("imageWidth"),
+                "height": hit.get("imageHeight"),
+                "size_mb": round((hit.get("imageSize") or 0) / 1e6, 1),
+                "duration": None,
+                "license": "Pixabay Content License",
+            })
+        if len(batch) < per_page:
+            break
+        time.sleep(RATE_LIMIT_SEC)
+    return rows, total or len(rows)
 
 
 # ---------------------------------------------------------------- episode

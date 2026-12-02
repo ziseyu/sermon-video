@@ -31,6 +31,12 @@
       </div>
 
       <div class="filters">
+        <label>类型
+          <select id="kind">
+            <option value="video">视频</option>
+            <option value="image">图片</option>
+          </select>
+        </label>
         <label>素材源
           <select id="source">
             <option value="pixabay">Pixabay</option>
@@ -45,6 +51,9 @@
       </div>
 
       <div id="results" class="grid"></div>
+      <div class="more-wrap">
+        <button id="btn-more" class="hidden">加载更多</button>
+      </div>
 
       <div class="section-title">
         素材库

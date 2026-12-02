@@ -42,7 +42,7 @@
 
 | 标签 | 干什么 | 后端接口 |
 |---|---|---|
-| ① 找素材 | 输英文关键词搜 Pixabay / Coverr / Pexels → 缩略图墙 → 勾选 → 批量下载并自动转 1080p；素材卡片可删除 | `GET /api/search`、`GET /api/sources`、`POST /api/download`、`POST /api/delete` |
+| ① 找素材 | 视频/图片 × Pixabay / Coverr / Pexels 搜索 → 悬停播放 / 缩略图墙 → 勾选 → 批量下载（视频转 1080p，图片原样）；支持分页「加载更多」，素材卡片可删除 | `GET /api/search`（`kind`、`page_start`）、`GET /api/sources`、`POST /api/download`（`kind`）、`POST /api/delete` |
 | ② 生成图片 | 一行一条画面描述 → 推 Kaggle SDXL 出图 → 自动落到 `public/assets/ai/` | `POST /api/gen` |
 | ③ 合成视频 | 选/新建一期，卡片式编辑镜头，每个镜头有**背景缩略图**，可选素材库任一视频/AI 图 | `PUT /api/episode/<名>` |
 | 任务 | 轮询作业输出，实时日志 | `GET /api/job/<id>` |

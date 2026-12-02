@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 01:23:46",
+ "generated_at": "2026-12-03 02:21:22",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -63,6 +63,30 @@
    "query": "sky"
   },
   {
+   "md5": "27cd1296daadff84c56daafc8593cd1c",
+   "size": 22650195,
+   "file": "sky__131620.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "beach, sea, sky, nature",
+   "author": "PNA7",
+   "page": "https://pixabay.com/videos/id-131620/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "24e2bd58300e9a02c4c3c9310a202919",
+   "size": 32455042,
+   "file": "sky__137764.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "sky, clouds, sun, sunset",
+   "author": "marwan2023",
+   "page": "https://pixabay.com/videos/id-137764/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
    "md5": "a5953ce258f705d1f1686e5463505c42",
    "size": 48,
    "file": "sky__173137.mp4",
@@ -87,6 +111,42 @@
    "query": "sky"
   },
   {
+   "md5": "03a448926686efca67d2b0d5efd30188",
+   "size": 13130758,
+   "file": "sky__203511.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "sunset, sky, sun, nature, landscape",
+   "author": "MustaKor",
+   "page": "https://pixabay.com/videos/id-203511/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "ff9c3315eed0a9eed2bafb20b4891fc0",
+   "size": 20171243,
+   "file": "sky__207584.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "leaves, branches, trees, green, bokeh, sky, nature, spring",
+   "author": "helamangile",
+   "page": "https://pixabay.com/videos/id-207584/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "6ed1e4139da8422265065f3577924432",
+   "size": 53567939,
+   "file": "sky__223459.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "sunset, boat, sea, ocean, dusk, twilight, sky, water, clouds, beach, horizon, sun, silhouette, nature, landscape",
+   "author": "TonyDias7",
+   "page": "https://pixabay.com/videos/id-223459/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
    "md5": "620060976efc2e3bedb0962c1ddc1be8",
    "size": 7143466,
    "file": "sky__249475.mp4",
@@ -95,6 +155,18 @@
    "title": "flowers, field, petals, bloom, blossom, spring, flora, garden, sky, sun, nature",
    "author": "Yen_2003_tb",
    "page": "https://pixabay.com/videos/id-249475/",
+   "license": "Pixabay Content License",
+   "query": "sky"
+  },
+  {
+   "md5": "d98908c11402d43133e2a33a599dcdb5",
+   "size": 17902443,
+   "file": "sky__302098.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "title": "people, fisherman, fishing, sea, landscape, man, water, sunset, twilight, dusk, sky, ocean, nature, waves, seascape",
+   "author": "TonyDias7",
+   "page": "https://pixabay.com/videos/id-302098/",
    "license": "Pixabay Content License",
    "query": "sky"
   },
@@ -361,6 +433,54 @@
    "page": "",
    "license": "本机生成，归项目所有",
    "query": ""
+  },
+  {
+   "md5": "5615ab430aa830b32f54c6ec449ffc31",
+   "size": 163762,
+   "file": "candle__1926414.jpg",
+   "kind": "image",
+   "provider": "pixabay",
+   "title": "christmas background, hands, open, candle, candlelight, prayer, pray, give, light, flame, open hands, darkness, hope, concept, idea",
+   "author": "Myriams-Fotos",
+   "page": "https://pixabay.com/photos/christmas-background-hands-open-1926414/",
+   "license": "Pixabay Content License",
+   "query": "candle"
+  },
+  {
+   "md5": "8ec5b425942ac589f13f7216230d31d9",
+   "size": 35515,
+   "file": "candle__2038736.jpg",
+   "kind": "image",
+   "provider": "pixabay",
+   "title": "candle, light, candlelight, flame, wick, candle wick, wax, incandescent, burn, burning candle, black background, candle, candle, candle, candle, candle, black background",
+   "author": "webandi",
+   "page": "https://pixabay.com/photos/candle-light-candlelight-flame-2038736/",
+   "license": "Pixabay Content License",
+   "query": "candle"
+  },
+  {
+   "md5": "4a8ee6eb3cd5aa984583e1ff45006bd3",
+   "size": 101797,
+   "file": "candle__1652305.jpg",
+   "kind": "image",
+   "provider": "pexels",
+   "title": "Shallow Focus Photography of Candelabra",
+   "author": "Craig Adderley",
+   "page": "https://www.pexels.com/photo/1652305/",
+   "license": "Pexels License",
+   "query": "candle"
+  },
+  {
+   "md5": "06c0378553cbccc80aaa98a1e2419df9",
+   "size": 68847,
+   "file": "candle__3219.jpg",
+   "kind": "image",
+   "provider": "pexels",
+   "title": "Silver Pillar Candle",
+   "author": "Breakingpic",
+   "page": "https://www.pexels.com/photo/3219/",
+   "license": "Pexels License",
+   "query": "candle"
   }
  ]
 }

@@ -339,10 +339,46 @@ def row_from_item(item: dict, max_width: int) -> dict | None:
     }
 
 
-def items_from_data(data: dict, max_width: int) -> list[dict]:
+def row_from_photo(item: dict) -> dict | None:
+    """把 __NEXT_DATA__ 的图片条目转成通用结构。"""
+    if item.get("type") != "photo":
+        return None
+    a = item.get("attributes") or {}
+    image = a.get("image") or {}
+    url = image.get("large") or image.get("medium") or ""
+    if not url:
+        return None
+    width = int(a.get("width") or 0)
+    height = int(a.get("height") or 0)
+    if width and height and width <= height:
+        return None
+    user = a.get("user") or {}
+    author = user.get("name") or " ".join(
+        part for part in (user.get("first_name"), user.get("last_name")) if part
+    ).strip()
+    return {
+        "id": a.get("id"),
+        "provider": "pexels",
+        "kind": "image",
+        "title": a.get("title") or a.get("alt") or "",
+        "slug": a.get("slug") or "",
+        "thumb": image.get("medium") or image.get("small") or url,
+        "pageURL": f"{BASE}/photo/{a.get('id')}/",
+        "tags": _tags_of(a),
+        "user": author,
+        "duration": None,
+        "width": width,
+        "height": height,
+        "size_mb": None,
+        "url": url,
+        "license": a.get("license") or "Pexels License",
+    }
+
+
+def items_from_data(data: dict, max_width: int, kind: str = "video") -> list[dict]:
     out = []
     for item in data.get("data") or []:
-        row = row_from_item(item, max_width)
+        row = row_from_photo(item) if kind == "image" else row_from_item(item, max_width)
         if row:
             out.append(row)
     return out
@@ -367,19 +403,23 @@ def search(
     max_width: int = 1920,
     pages: int = 1,
     *,
+    start_page: int = 1,
+    kind: str = "video",
     engine: str = "auto",
     headless: bool = True,
     proxy: str | None = None,
     min_dur: float = 0.0,
     max_dur: float = 1e9,
     target: float = 10.0,
-) -> list[dict]:
-    """搜索但不下载，给工作台用。返回按匹配度排序的素材列表。"""
+    meta: bool = False,
+):
+    """搜索但不下载，给工作台用。返回按匹配度排序的素材列表（meta=True 时带分页信息）。"""
     rows: list[dict] = []
+    info: dict = {}
     with _BROWSER_LOCK:                 # 免费档只有 1 个会话，别并发开
         browser = _open_browser(engine, headless, proxy)
         try:
-            rows = _search_with(browser, query, max_width, pages)
+            rows, info = _search_with(browser, query, max_width, pages, start_page, kind)
         finally:
             browser.close()
 
@@ -393,18 +433,24 @@ def search(
         seen.add(key)
         deduped.append(r)
 
-    deduped = [
-        r for r in deduped
-        if min_dur <= float(r.get("duration") or 0) <= max_dur
-    ]
+    if kind != "image":
+        deduped = [
+            r for r in deduped
+            if min_dur <= float(r.get("duration") or 0) <= max_dur
+        ]
     deduped.sort(key=lambda r: score(r, target), reverse=True)
-    return deduped
+    return (deduped, info) if meta else deduped
 
 
-def _search_with(browser: _Browser, query: str, max_width: int, pages: int) -> list[dict]:
+def _search_with(browser: _Browser, query: str, max_width: int, pages: int,
+                 start_page: int = 1, kind: str = "video") -> tuple[list[dict], dict]:
     rows: list[dict] = []
-    base = page_url(query, 1, "video")
-    for page in range(1, max(1, pages) + 1):
+    info: dict = {}
+    start = max(1, int(start_page))
+    base = page_url(query, 1, kind)
+    # 第 1 页总是要打开：要拿 canonical 地址，否则后面翻页会被 301 丢参数
+    seq = [1] if start == 1 else [1] + list(range(start, start + max(1, pages)))
+    for page in seq:
         data = None
         last: Exception | None = None
         url = base if page == 1 else page_of(base, page)
@@ -423,12 +469,21 @@ def _search_with(browser: _Browser, query: str, max_width: int, pages: int) -> l
             if rows:
                 continue
             raise last
-        rows.extend(items_from_data(data, max_width))
+        if page == 1:
+            pag = data.get("pagination") or {}
+            info = {
+                "total_pages": int(pag.get("total_pages") or 1),
+                "total_results": int(pag.get("total_results") or 0),
+            }
+            if start > 1:
+                time.sleep(RATE_LIMIT_SEC)
+                continue        # 第 1 页只用来取 canonical，不要把它的结果混进「加载更多」
+        rows.extend(items_from_data(data, max_width, kind))
         total_pages = int((data.get("pagination") or {}).get("total_pages") or 1)
-        if page >= min(total_pages, MAX_PAGES):
+        if page >= total_pages:
             break
         time.sleep(RATE_LIMIT_SEC)
-    return rows
+    return rows, info
 
 
 def queries_from_episode(path: Path) -> list[str]:

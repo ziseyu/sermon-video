@@ -335,6 +335,14 @@ main { flex: 1; min-height: 0; position: relative; }
 
 /* ---------------- 表单控件 ---------------- */
 
+.more-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 4px;
+}
+
+#btn-more.hidden { display: none; }
+
 button {
   background: var(--panel-2);
   color: var(--ink);

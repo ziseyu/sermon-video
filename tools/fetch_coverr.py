@@ -181,13 +181,15 @@ def search(
     *,
     page_size: int = 20,
     pages: int = 1,
+    start_page: int = 1,
 ) -> tuple[list[tuple[float, dict]], int]:
     size = max(1, min(50, int(page_size)))
+    start = max(1, int(start_page))
     pages = max(1, min(int(pages), 10))
     seen: set = set()
     hits: list[dict] = []
     total = 0
-    for page in range(pages):
+    for page in range(start - 1, start - 1 + pages):
         params = {
             "query": query,
             "page": page,

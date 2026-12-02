@@ -11,6 +11,7 @@ const state = {
   lastLogLen: 0,
   pollTimer: null,
   saveTimer: null,
+  searchInfo: null,
 };
 
 const $ = (s) => document.querySelector(s);
@@ -64,6 +65,22 @@ function updateSourceUI(reset = false) {
   const info = state.sources?.[state.provider];
   const name = providerName(state.provider);
   const missing = info && info.configured === false;
+
+  if (searchKind() === 'image' && state.provider === 'coverr') {
+    hint.textContent = 'Coverr 只有视频 · 图片请选 Pixabay 或 Pexels';
+    hint.classList.add('warn');
+    return;
+  }
+  if (searchKind() === 'image' && state.provider === 'pexels') {
+    hint.textContent = 'Pexels 免费图片 · 需开浏览器，约 20~40 秒';
+    hint.classList.toggle('warn', Boolean(missing));
+    return;
+  }
+  if (searchKind() === 'image') {
+    hint.textContent = 'Pixabay 免费图片 · 横屏 ≥1280';
+    hint.classList.toggle('warn', Boolean(missing));
+    return;
+  }
   hint.classList.toggle('warn', Boolean(missing));
   if (missing && state.provider === 'pexels') {
     hint.textContent = 'Pexels 需要浏览器依赖 · pip install cloakbrowser';
@@ -111,31 +128,99 @@ document.querySelectorAll('.tab-btn').forEach((b) => {
 
 // ---------------------------------------------------------------- 找素材
 
+function searchKind() {
+  return $('#kind').value === 'image' ? 'image' : 'video';
+}
+
+function updateSearchCount() {
+  const info = state.searchInfo;
+  const got = info ? info.provider : state.provider;
+  let text = `找到 ${state.results.length} 条（${providerName(got)}）`;
+  if (info) {
+    const total = info.totalResults ? `，共约 ${info.totalResults} 条` : '';
+    text += `${total} · 已取到第 ${Math.min(info.nextPage - 1, info.totalPages)} / ${info.totalPages} 页`;
+  }
+  $('#search-count').textContent = text;
+}
+
+function updateMoreButton() {
+  const btn = $('#btn-more');
+  const info = state.searchInfo;
+  const more = !!info && info.nextPage <= info.totalPages && state.results.length;
+  btn.classList.toggle('hidden', !more);
+  if (more) {
+    btn.textContent = `加载更多（第 ${info.nextPage} / ${info.totalPages} 页）`;
+  }
+}
+
 async function doSearch() {
   const q = $('#q').value.trim();
   if (!q) return toast('先输入英文关键词');
   const provider = state.provider;
+  const kind = searchKind();
+  if (kind === 'image' && provider === 'coverr') {
+    return toast('Coverr 只有视频，图片请选 Pixabay 或 Pexels');
+  }
   const btn = $('#btn-search');
   btn.disabled = true;
   btn.textContent = '搜索中…';
+  state.searchInfo = null;
+  updateMoreButton();
   try {
     const minDur = $('#min-dur').value || 5;
     const maxDur = $('#max-dur').value || 30;
     const data = await api(
       `/api/search?q=${encodeURIComponent(q)}&min_dur=${minDur}&max_dur=${maxDur}` +
-        `&provider=${encodeURIComponent(provider)}`
+        `&provider=${encodeURIComponent(provider)}&kind=${kind}&page_start=1`
     );
     state.results = data.items || [];
+    state.searchInfo = {
+      q, provider, kind,
+      nextPage: (data.page_start || 1) + (data.pages || 1),
+      totalPages: data.total_pages || 1,
+      totalResults: data.total_results || state.results.length,
+    };
     state.selected.clear();
     renderResults();
     updateSelBar();
-    const got = data.provider || provider;
-    $('#search-count').textContent = `找到 ${state.results.length} 条（${providerName(got)}）`;
+    updateSearchCount();
+    updateMoreButton();
   } catch (e) {
     toast('搜索失败：' + e.message);
   } finally {
     btn.disabled = false;
     btn.textContent = '搜索';
+  }
+}
+
+async function loadMore() {
+  const info = state.searchInfo;
+  if (!info || info.nextPage > info.totalPages) return;
+  const btn = $('#btn-more');
+  btn.disabled = true;
+  btn.textContent = '加载中…';
+  try {
+    const data = await api(
+      `/api/search?q=${encodeURIComponent(info.q)}&kind=${info.kind}` +
+        `&provider=${encodeURIComponent(info.provider)}&page_start=${info.nextPage}`
+    );
+    const have = new Set(state.results.map((r) => String(r.id)));
+    for (const it of data.items || []) {
+      if (!have.has(String(it.id))) {
+        have.add(String(it.id));
+        state.results.push(it);
+      }
+    }
+    info.nextPage = (data.page_start || info.nextPage) + (data.pages || 1);
+    info.totalPages = data.total_pages || info.totalPages;
+    info.totalResults = data.total_results || info.totalResults;
+    renderResults();
+    updateSearchCount();
+  } catch (e) {
+    toast('加载更多失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    updateMoreButton();
   }
 }
 
@@ -150,12 +235,28 @@ function renderResults() {
     const card = el('div', 'card');
     if (state.selected.has(it.id)) card.classList.add('selected');
 
-    const img = el('img', 'thumb');
-    img.loading = 'lazy';
     // 走本地代理缓存，浏览器有没有挂梯子都能看到缩略图
-    img.src = it.thumb ? '/thumb?u=' + encodeURIComponent(it.thumb) : '';
-    img.onerror = () => { img.style.opacity = 0.15; };
-    card.appendChild(img);
+    const poster = it.thumb ? '/thumb?u=' + encodeURIComponent(it.thumb) : '';
+    if (it.kind !== 'image' && it.url) {
+      // 视频：悬停直接播放预览，和素材库卡片一致
+      const v = document.createElement('video');
+      v.className = 'thumb';
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.preload = 'none';
+      if (poster) v.poster = poster;
+      v.src = it.url;
+      v.onmouseenter = () => { v.play().catch(() => {}); };
+      v.onmouseleave = () => { v.pause(); v.currentTime = 0; };
+      card.appendChild(v);
+    } else {
+      const img = el('img', 'thumb');
+      img.loading = 'lazy';
+      img.src = poster;
+      img.onerror = () => { img.style.opacity = 0.15; };
+      card.appendChild(img);
+    }
 
     card.appendChild(el('div', 'check', '✓'));
     if (it.duration) {
@@ -202,7 +303,11 @@ async function downloadSelected() {
   try {
     const res = await api('/api/download', {
       method: 'POST',
-      body: JSON.stringify({ items, query, provider: state.provider }),
+      body: JSON.stringify({
+        items, query,
+        provider: state.searchInfo?.provider || state.provider,
+        kind: state.searchInfo?.kind || searchKind(),
+      }),
     });
     switchTab('jobs');
     watchJob(res.job, '下载素材');
@@ -742,6 +847,13 @@ async function runStudio(action, where) {
 // ---------------------------------------------------------------- 绑定
 
 $('#btn-search').onclick = doSearch;
+$('#btn-more').onclick = loadMore;
+$('#kind').onchange = () => {
+  state.searchInfo = null;
+  updateMoreButton();
+  updateSourceUI();
+  $('#search-count').textContent = '';
+};
 $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
 $('#source').onchange = async (e) => {
   state.provider = e.target.value;
