@@ -266,7 +266,7 @@ def fetch_thumb(url: str) -> Path:
     """把远程缩略图搬到本地缓存，浏览器有没有挂代理都能看到。"""
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in {
-        "cdn.pixabay.com", "storage.coverr.co", "images.pexels.com",
+        "cdn.pixabay.com", "storage.coverr.co", "cdn.coverr.co", "images.pexels.com",
     }:
         raise ValueError("只接受 Pixabay / Coverr / Pexels 缩略图 CDN")
     THUMBS.mkdir(parents=True, exist_ok=True)

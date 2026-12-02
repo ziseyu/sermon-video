@@ -52,7 +52,7 @@ UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Safari/537.36"
 )
-ALLOWED_MEDIA_HOSTS = {"storage.coverr.co"}
+ALLOWED_MEDIA_HOSTS = {"storage.coverr.co", "cdn.coverr.co"}
 
 
 # ---------------------------------------------------------------- key / http

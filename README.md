@@ -143,7 +143,7 @@ python tools/fetch_coverr.py "ocean waves" --proxy http://127.0.0.1:10809
 ```
 
 Coverr 搜索固定请求 16:9 横屏、`urls=true`，并只接受
-`https://storage.coverr.co/` 下的媒体地址。列表结果没有文件大小时界面会显示“大小未知”。
+`https://storage.coverr.co/`、`https://cdn.coverr.co/` 下的媒体地址。列表结果没有文件大小时界面会显示“大小未知”。
 
 中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
 
