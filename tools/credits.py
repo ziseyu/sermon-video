@@ -151,12 +151,18 @@ def collect() -> list[dict]:
                     "page": hit.get("pageURL") or hit.get("page") or "",
                     "license": hit.get("license") or SOURCES.get(src, {}).get("license", ""),
                     "query": hit.get("query") or "",
+                    "tags": hit.get("tags") or "",
+                    "width": hit.get("width") or 0,
+                    "height": hit.get("height") or 0,
+                    "duration": hit.get("duration"),
+                    "id": hit.get("id"),
                 })
             else:
                 records.append({
                     **stamp,
                     "provider": "unknown",
                     "title": "", "author": "", "page": "", "license": "", "query": "",
+                    "tags": "", "width": 0, "height": 0, "duration": None,
                 })
 
     ai_dir = ASSETS / "ai"
@@ -170,6 +176,7 @@ def collect() -> list[dict]:
                 "size": path.stat().st_size, "md5": md5_of(path),
                 "title": "AI 生成插画", "author": "本项目", "page": "",
                 "license": SOURCES["ai"]["license"], "query": "",
+                "tags": "", "width": 0, "height": 0, "duration": None,
             })
 
     # Pixabay / Pexels 搜到的图片
@@ -202,6 +209,11 @@ def collect() -> list[dict]:
                 "page": hit.get("pageURL") or "",
                 "license": SOURCES.get(provider, {}).get("license", ""),
                 "query": hit.get("query") or "",
+                "tags": hit.get("tags") or "",
+                "width": hit.get("width") or 0,
+                "height": hit.get("height") or 0,
+                "duration": None,
+                "id": hit.get("id"),
             })
 
     return records
@@ -305,6 +317,11 @@ def update_registry(records: list[dict]) -> Path:
             "page": rec.get("page"),
             "license": rec.get("license"),
             "query": rec.get("query"),
+            "tags": rec.get("tags") or "",
+            "width": rec.get("width") or 0,
+            "height": rec.get("height") or 0,
+            "duration": rec.get("duration"),
+            "id": rec.get("id"),
         })
     payload = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),

@@ -59,6 +59,7 @@
         素材库
         <span id="lib-count" class="hint"></span>
         <span class="spacer"></span>
+        <a id="btn-archive" class="hint" href="/api/archive.json">素材档案</a>
         <a id="btn-credits" class="hint" href="/api/credits.md">导出署名清单</a>
       </div>
       <div id="library" class="grid"></div>
@@ -105,9 +106,17 @@ light rays streaming through cathedral windows, dust motes in air</textarea>
       <div class="log-head">
         <span>运行日志</span>
         <span class="spacer"></span>
+        <a class="hint" href="/api/actions.log">下载操作日志</a>
         <button id="btn-clear-log">清空</button>
       </div>
       <pre id="log"></pre>
+
+      <div class="log-head">
+        <span>操作记录</span>
+        <span class="spacer"></span>
+        <button id="btn-refresh-actions">刷新</button>
+      </div>
+      <pre id="actions"></pre>
     </section>
   </main>
 

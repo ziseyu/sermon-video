@@ -220,6 +220,36 @@ main { flex: 1; min-height: 0; position: relative; }
 .card:hover .card-del { opacity: 1; }
 .card .card-del:hover { background: var(--err); }
 
+/* 搜索结果卡片：只下这一条 */
+.card .card-dl {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #1b1405;
+  background: rgba(212, 168, 74, 0.92);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: 0.15s;
+}
+
+.card:hover .card-dl { opacity: 1; }
+.card .card-dl:hover { background: var(--gold); }
+.card .card-dl:disabled { background: rgba(111, 191, 139, 0.9); color: #08130c; cursor: default; }
+
+.badge.archived-badge {
+  left: 8px;
+  right: auto;
+  bottom: 8px;
+  background: rgba(111, 191, 139, 0.9);
+  color: #08130c;
+}
+
+.card.archived .thumb { opacity: 0.82; }
+
 .card .check {
   position: absolute;
   top: 8px;
@@ -401,6 +431,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   white-space: pre-wrap;
   word-break: break-all;
   min-height: 60vh;
+}
+
+#actions {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  background: #080706;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 12px/1.7 "Cascadia Mono", Consolas, monospace;
+  color: #c8bfae;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 40vh;
+  overflow: auto;
 }
 
 /* ---------------- 其他 ---------------- */

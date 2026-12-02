@@ -42,10 +42,10 @@
 
 | 标签 | 干什么 | 后端接口 |
 |---|---|---|
-| ① 找素材 | 视频/图片 × Pixabay / Coverr / Pexels 搜索 → 悬停播放 / 缩略图墙 → 勾选 → 批量下载（视频转 1080p，图片原样）；支持分页「加载更多」，素材卡片可删除 | `GET /api/search`（`kind`、`page_start`）、`GET /api/sources`、`POST /api/download`（`kind`）、`POST /api/delete` |
+| ① 找素材 | 视频/图片 × Pixabay / Coverr / Pexels 搜索 → 悬停播放 / 缩略图墙 → 勾选 → 批量下载（视频转 1080p，图片原样），卡片右上角也可单独下载；支持分页「加载更多」，已存档的标角标且不可重复下载，素材卡片可删除 | `GET /api/search`（`kind`、`page_start`）、`GET /api/sources`、`POST /api/download`（`kind`）、`POST /api/delete`、`GET /api/archive`、`GET /api/archive.json` |
 | ② 生成图片 | 一行一条画面描述 → 推 Kaggle SDXL 出图 → 自动落到 `public/assets/ai/` | `POST /api/gen` |
 | ③ 合成视频 | 选/新建一期，卡片式编辑镜头，每个镜头有**背景缩略图**，可选素材库任一视频/AI 图 | `PUT /api/episode/<名>` |
-| 任务 | 轮询作业输出，实时日志 | `GET /api/job/<id>` |
+| 任务 | 轮询作业输出，实时日志；下方「操作记录」看搜索/下载/删除流水 | `GET /api/job/<id>`、`GET /api/actions`、`GET /api/actions.log` |
 
 关键实现点：
 
@@ -78,6 +78,14 @@
   `credit` 字段，卡片底部显示「网站 · 作者 · 原页」。`GET /api/credits` 返回摘要 + markdown，
   `GET /api/credits.md` 直接下附件。
   一刻相册上传会丢元数据/改名，所以认领走 **MD5**：`python tools/credits.py --scan <目录>`。
+- **素材档案（防重复下载 + 给 AI 检索）**：`tools/archive.py` 把每次下载成功的文件连同
+  标题/标签/关键词/作者/原页/分辨率/时长/MD5/来源 id 写进 `public/assets/archive.json`
+  （人看 `out/ARCHIVE.md`，`--find 词` 可检索）。档案与旧文件合并：本地删了、传了一刻相册，
+  记录仍保留并标 `present: false`。搜索接口会给每条结果加 `archived` 标记，界面显示
+  「已存档」并禁用下载；即便绕过界面，`download_items` 也会按 `(provider, id)` 跳过。
+  注意 48 字节残包不算素材，重建时会剔除。
+- **操作日志**：`_audit()` 追加到 `out/actions.log`（搜索 / 下载提交 / 完成 / 删除 / 导出署名 /
+  Kaggle 出图）。`GET /api/actions` 返回末 400 行，`/api/actions.log` 下附件；任务页可直接看。
 
 ### 已知没做的
 

@@ -67,6 +67,66 @@ try:
     import http_download  # noqa: E402
 except Exception:  # noqa: BLE001
     http_download = None
+try:
+    import archive as archive_mod  # noqa: E402
+except Exception:  # noqa: BLE001
+    archive_mod = None
+
+ACTIONS_LOG = OUT / "actions.log"
+AUDIT_LOCK = threading.Lock()
+
+
+def _audit(action: str, detail: str = "") -> None:
+    """把做了什么追加到 out/actions.log，界面和排查都能看。"""
+    line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {action} | {detail}".rstrip(" |")
+    try:
+        with AUDIT_LOCK:
+            OUT.mkdir(parents=True, exist_ok=True)
+            with ACTIONS_LOG.open("a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+    except OSError:
+        pass
+
+
+def _rebuild_archive() -> None:
+    if archive_mod is None:
+        return
+    try:
+        archive_mod.write(archive_mod.build())
+    except Exception:  # noqa: BLE001
+        pass
+
+
+ARCHIVE_FILE = PUBLIC / "assets" / "archive.json"
+
+
+def _archived_ids() -> set:
+    """档案里每条素材的 (来源, 素材 id)。
+
+    文件删了、或者已经传进一刻相册，本地就不在了；但档案还留着 id，
+    所以下次搜到同一条素材时能认出来，不再重复下载。
+    """
+    try:
+        data = json.loads(ARCHIVE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return set()
+    items = data.get("items") if isinstance(data, dict) else []
+    seen = set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        media_id = str(item.get("id") or "")
+        provider = str(item.get("provider") or "")
+        if not media_id:                      # 老档案：从 文件名__id.jpg 里捡回来
+            stem = str(item.get("file") or "").rsplit(".", 1)[0]
+            match = re.search(r"__([0-9A-Za-z_-]+)$", stem)
+            media_id = match.group(1) if match else ""
+        if media_id and provider:
+            seen.add((provider, media_id))
+            clean = re.sub(r"[^0-9A-Za-z_-]+", "", media_id)
+            if clean and clean != media_id:
+                seen.add((provider, clean))
+    return seen
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -373,6 +433,7 @@ def _download_images(jid: str, items: list[dict], query: str, provider: str) -> 
         except json.JSONDecodeError:
             manifest = []
     known = {m.get("file") for m in manifest}
+    archived = _archived_ids()
     slug = _slug(query)
     failed = 0
     for i, it in enumerate(items, 1):
@@ -381,6 +442,9 @@ def _download_images(jid: str, items: list[dict], query: str, provider: str) -> 
         dest = directory / name
         if name in known or dest.exists():
             _log(jid, f"[{i}/{len(items)}] 已存在 {name}")
+            continue
+        if (provider, str(it.get("id") or "")) in archived or (provider, media_id) in archived:
+            _log(jid, f"[{i}/{len(items)}] 档案已有（可能已传云盘/已删本地），跳过 {name}")
             continue
         _log(jid, f"[{i}/{len(items)}] 下载图片 {name}  {it.get('width')}x{it.get('height')}")
         try:
@@ -401,6 +465,8 @@ def _download_images(jid: str, items: list[dict], query: str, provider: str) -> 
     if failed:
         _log(jid, f"有 {failed} 个图片下载失败")
     _log(jid, "完成")
+    _audit("下载完成", f"{provider}/图片 {query} · 在册 {len(manifest)} 张")
+    _rebuild_archive()
 
 
 def download_items(
@@ -427,6 +493,7 @@ def download_items(
         except json.JSONDecodeError:
             manifest = []
     known = {m.get("file") for m in manifest}
+    archived = _archived_ids()
     slug = _slug(query)
     failed = 0
 
@@ -436,6 +503,9 @@ def download_items(
         dest = directory / name
         if name in known or dest.exists():
             _log(jid, f"[{i}/{len(items)}] 已存在 {name}")
+            continue
+        if (provider, str(it.get("id") or "")) in archived or (provider, media_id) in archived:
+            _log(jid, f"[{i}/{len(items)}] 档案已有（可能已传云盘/已删本地），跳过 {name}")
             continue
         size = (
             f"{it.get('size_mb')}MB"
@@ -483,6 +553,8 @@ def download_items(
     if proc.returncode != 0:
         raise RuntimeError("转码失败")
     _log(jid, "完成")
+    _audit("下载完成", f"{provider}/视频 {query} · 在册 {len(manifest)} 条")
+    _rebuild_archive()
 
 
 def _credit_map() -> dict[str, dict]:
@@ -505,6 +577,7 @@ def write_credits() -> tuple[Path, list[dict]]:
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(text, encoding="utf-8")
     credits_mod.update_registry(records)
+    _audit("导出署名", f"{len(records)} 条")
     return dest, records
 
 
@@ -621,6 +694,8 @@ def delete_asset(rel: str) -> list[str]:
             credits_mod.update_registry(credits_mod.collect())
         except Exception:  # noqa: BLE001
             pass
+    _rebuild_archive()
+    _audit("删除素材", "、".join(removed))
     return removed
 
 
@@ -703,6 +778,7 @@ class Handler(BaseHTTPRequestHandler):
             ".md": "text/markdown; charset=utf-8",
             ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
             ".mp4": "video/mp4", ".json": "application/json; charset=utf-8",
+            ".log": "text/plain; charset=utf-8",
         }.get(path.suffix, "application/octet-stream")
         data = path.read_bytes()
         self.send_response(200)
@@ -777,6 +853,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(
                         {"error": f"{type(exc).__name__}: {exc}"}, 400
                     )
+                archived = _archived_ids()
+                for item in result.get("items") or []:
+                    media_id = str(item.get("id") or "")
+                    clean = re.sub(r"[^0-9A-Za-z_-]+", "", media_id)
+                    item["archived"] = bool(
+                        media_id and (
+                            (provider, media_id) in archived
+                            or (provider, clean) in archived
+                        )
+                    )
+                _audit("搜索", f"{provider}/{kind} q={q} → {len(result.get('items') or [])} 条")
                 return self._json(
                     {"query": q, "provider": provider, "kind": kind, **result}
                 )
@@ -794,6 +881,27 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/credits.md":
                 dest, _records = write_credits()
                 return self._file(dest, download_name="CREDITS.md")
+            if path == "/api/archive":
+                if archive_mod is None:
+                    return self._json({"error": "tools/archive.py 不可用"}, 400)
+                items = archive_mod.build()
+                return self._json({"count": len(items), "items": items})
+            if path == "/api/archive.json":
+                if archive_mod is None:
+                    return self._json({"error": "tools/archive.py 不可用"}, 400)
+                dest = archive_mod.write(archive_mod.build())
+                _audit("导出档案", f"{dest.name}")
+                return self._file(dest, download_name="archive.json")
+            if path == "/api/actions":
+                lines: list[str] = []
+                if ACTIONS_LOG.exists():
+                    try:
+                        lines = ACTIONS_LOG.read_text(encoding="utf-8").splitlines()[-400:]
+                    except OSError:
+                        lines = []
+                return self._json({"lines": lines})
+            if path == "/api/actions.log":
+                return self._file(ACTIONS_LOG, download_name="actions.log")
             if path == "/api/library":
                 return self._json(library())
             if path == "/api/episodes":
@@ -862,6 +970,7 @@ class Handler(BaseHTTPRequestHandler):
                 kind = str(body.get("kind") or "video").lower()
                 if kind not in ("video", "image"):
                     kind = "video"
+                _audit("下载提交", f"{provider}/{kind} {len(items)} 条 · {query}")
                 jid = start_callable_job(
                     "download",
                     lambda j: download_items(j, items, query, provider, kind),
@@ -883,6 +992,7 @@ class Handler(BaseHTTPRequestHandler):
                 (KERNEL_DIR / "prompts.json").write_text(
                     json.dumps(prompts, ensure_ascii=False, indent=2), encoding="utf-8"
                 )
+                _audit("Kaggle 出图提交", f"{len(prompts)} 条提示词")
                 jid = start_process_job("gen")
                 return self._json({"job": jid})
 

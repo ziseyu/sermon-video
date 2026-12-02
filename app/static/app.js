@@ -120,6 +120,7 @@ function switchTab(name) {
   if (name === 'compose') loadEpisodes();
   if (name === 'materials') loadLibrary();
   if (name === 'generate') loadLibrary();
+  if (name === 'jobs') loadActions();
 }
 
 document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -262,6 +263,18 @@ function renderResults() {
     if (it.duration) {
       card.appendChild(el('div', 'badge', Math.round(Number(it.duration)) + 's'));
     }
+    if (it.archived) {
+      card.classList.add('archived');
+      card.appendChild(el('div', 'badge archived-badge', '已存档'));
+    }
+
+    const dl = el('button', 'card-dl', it.archived ? '已存档' : '下载');
+    dl.title = it.archived
+      ? '素材档案里已有这一条（可能已传云盘），不再重复下载'
+      : '只下载这一条到素材库';
+    dl.disabled = !!it.archived;
+    dl.onclick = (ev) => { ev.stopPropagation(); downloadOne(it); };
+    card.appendChild(dl);
 
     const meta = el('div', 'meta');
     const tags = Array.isArray(it.tags)
@@ -280,6 +293,10 @@ function renderResults() {
     card.appendChild(meta);
 
     card.onclick = () => {
+      if (it.archived) {
+        toast('这一条已在素材档案里（可能已传云盘），不再重复下载');
+        return;
+      }
       if (state.selected.has(it.id)) state.selected.delete(it.id);
       else state.selected.set(it.id, it);
       card.classList.toggle('selected');
@@ -296,9 +313,31 @@ function updateSelBar() {
   $('#sel-count').textContent = `已选 ${n} 条`;
 }
 
+async function downloadOne(it) {
+  try {
+    const res = await api('/api/download', {
+      method: 'POST',
+      body: JSON.stringify({
+        items: [it],
+        query: $('#q').value.trim() || 'clip',
+        provider: it.provider || state.provider,
+        kind: it.kind || searchKind(),
+      }),
+    });
+    toast('开始下载：' + (it.title || it.id));
+    switchTab('jobs');
+    watchJob(res.job, '下载素材');
+  } catch (e) {
+    toast('提交失败：' + e.message);
+  }
+}
+
 async function downloadSelected() {
-  const items = [...state.selected.values()];
-  if (!items.length) return;
+  const picked = [...state.selected.values()];
+  const items = picked.filter((it) => !it.archived);
+  if (!items.length) {
+    return toast(picked.length ? '选中的都已在素材档案里，无需重复下载' : '先在缩略图上勾选，或点卡片右上角「下载」');
+  }
   const query = $('#q').value.trim() || 'clip';
   try {
     const res = await api('/api/download', {
@@ -440,6 +479,19 @@ function appendLog(lines) {
   if (!log) return;
   log.textContent += lines.join('\n') + '\n';
   log.scrollTop = log.scrollHeight;
+}
+
+async function loadActions() {
+  const box = $('#actions');
+  if (!box) return;
+  try {
+    const data = await api('/api/actions');
+    const lines = data.lines || [];
+    box.textContent = lines.slice(-200).join('\n');
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    box.textContent = '读取操作记录失败：' + e.message;
+  }
 }
 
 function watchJob(jid, label) {
@@ -868,6 +920,7 @@ $('#btn-preview').onclick = () => runStudio('preview');
 $('#btn-render-cloud').onclick = () => runStudio('render', 'github');
 $('#btn-render-local').onclick = () => runStudio('render', 'local');
 $('#btn-clear-log').onclick = () => { $('#log').textContent = ''; state.lastLogLen = 0; };
+$('#btn-refresh-actions').onclick = loadActions;
 
 async function loadYike() {
   const link = $('#yike-link');
@@ -884,7 +937,7 @@ async function loadYike() {
 }
 
 (async function init() {
-  await Promise.all([loadLibrary(), loadSources(false), loadYike()]);
+  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions()]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();
