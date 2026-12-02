@@ -130,8 +130,13 @@ def thumb_of(obj):
         if isinstance(node, dict):
             for key, value in node.items():
                 low = key.lower()
-                if isinstance(value, str) and value.startswith("http") and ("thumb" in low or "cover" in low):
-                    return value
+                if "thumb" in low or "cover" in low:
+                    if isinstance(value, str) and value.startswith("http"):
+                        return value
+                    if isinstance(value, list):
+                        for entry in value:
+                            if isinstance(entry, str) and entry.startswith("http"):
+                                return entry
                 if isinstance(value, (dict, list)):
                     stack.append(value)
         elif isinstance(node, list):
@@ -369,14 +374,21 @@ def cache_prepend(item, album_id="", tid=""):
     if not item.get("fsid"):
         return
     key = (album_id, tid)
+    disk = CACHE_DIR / (hashlib.sha1(f"{album_id}|{tid}".encode()).hexdigest() + ".json")
     with LOCK:
         hit = CACHE.get(key)
+        if not hit and disk.exists():
+            try:
+                saved = json.loads(disk.read_text(encoding="utf-8"))
+                hit = (saved.get("ts", 0), saved.get("items") or [])
+                CACHE[key] = hit
+            except (ValueError, OSError):
+                hit = None
         if not hit:
             return
         ts, items = hit
         merged = [item] + [x for x in items if x.get("fsid") != item["fsid"]]
         CACHE[key] = (ts, merged)
-    disk = CACHE_DIR / (hashlib.sha1(f"{album_id}|{tid}".encode()).hexdigest() + ".json")
     try:
         disk.write_text(json.dumps({"ts": ts, "items": merged}, ensure_ascii=False), encoding="utf-8")
     except OSError:
@@ -427,6 +439,25 @@ def _thumb_refresh(album_id, tid, tries):
         THUMB_REFRESH.pop((album_id, tid), None)
     if missing and tries > 1:
         schedule_thumb_refresh(album_id, tid, delay=180, tries=tries - 1)
+
+
+def add_to_album(album_id, tid, fsid):
+    """把已上传的文件加进相册。list 里的 fsid 必须是数字，不能带引号。"""
+    if not album_id or not fsid:
+        return
+    try:
+        fid = int(fsid)
+    except (TypeError, ValueError):
+        raise RuntimeError(f"fsid 不合法：{fsid}")
+    data = api("album/v1/addfile", {
+        "album_id": album_id,
+        "tid": tid,
+        "list": '[{"fsid":%d}]' % fid,
+    })
+    if data.get("errno"):
+        raise RuntimeError(
+            f"加入相册失败：errno={data.get('errno')} {data.get('error_msg', '')}"
+        )
 
 
 def delete_file(fsid):
@@ -493,7 +524,11 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
         upload_path = ticket.get("path") or ("/" + name)
         if return_type in (2, 3) and ticket.get("data"):
             item = parse_item(ticket["data"])
-            cache_prepend(item, album_id, tid)
+            if album_id:
+                add_to_album(album_id, tid, item.get("fsid"))
+            cache_prepend(item, "", "")
+            if album_id:
+                cache_prepend(item, album_id, tid)
             ok = True
             set_job(job_id, state="done", done=size, result=item, message="秒传完成")
             notify_workbench({
@@ -554,12 +589,17 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
         if created.get("errno"):
             raise RuntimeError(f"合并失败：errno={created.get('errno')} {created.get('error_msg', '')}")
         item = parse_item(created.get("data") or {})
-        cache_prepend(item, album_id, tid)
+        if album_id:
+            add_to_album(album_id, tid, item.get("fsid"))
+        cache_prepend(item, "", "")
+        if album_id:
+            cache_prepend(item, album_id, tid)
         ok = True
         set_job(job_id, state="done", done=size, result=item, message="上传完成")
         notify_workbench({
             "action": "upload", "fsid": item.get("fsid"), "name": item.get("name") or name,
             "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
+            "album": album_id, "tid": tid,
         })
         schedule_thumb_refresh("", "")
         if album_id:

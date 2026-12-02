@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 06:39:15",
+ "generated_at": "2026-12-03 07:21:50",
  "note": "按文件 MD5 存档的素材索引；AI 可读 json，人看 ARCHIVE.md。",
  "count": 42,
  "items": [
@@ -378,8 +378,21 @@
    "duration": 10,
    "size": 4735217,
    "md5": "6db174dc90803f24e81508cf990abe11",
-   "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "present": false,
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "156045200930293",
+     "name": "clouds_sky__10117656.mp4",
+     "size": 4735217,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 07:04:46",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "clouds_sky__33723664.mp4",
@@ -399,8 +412,21 @@
    "duration": 9,
    "size": 4126030,
    "md5": "8dec6463046ad23c2ae86827ca0eb4a4",
-   "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "present": false,
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "844587783050327",
+     "name": "clouds_sky__33723664.mp4",
+     "size": 4126030,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 07:03:38",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "clouds_sky__33767529.mp4",
@@ -441,8 +467,21 @@
    "duration": 10,
    "size": 6234632,
    "md5": "943c3dcc13712e3ba52b20e7ec549eb1",
-   "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "present": false,
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "866466111061029",
+     "name": "clouds_sky__34321791.mp4",
+     "size": 6234632,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 07:03:05",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "sky__32009450.mp4",
@@ -462,8 +501,21 @@
    "duration": 6,
    "size": 4259194,
    "md5": "92bbe412391fb90f3e5c5ad6df6fbf80",
-   "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "present": false,
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "885709695774410",
+     "name": "sky__32009450.mp4",
+     "size": 4259194,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 07:04:05",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "candle_flame__4926.mp4",
@@ -597,7 +649,7 @@
      "size": 32455042,
      "mtime": 1796247577,
      "present": true,
-     "seen_at": "2026-12-03 06:39:15",
+     "seen_at": "2026-12-03 07:21:50",
      "uploaded_at": "2026-12-03 05:40:17"
     }
    }
@@ -690,9 +742,9 @@
      "fsid": "955203315575738",
      "name": "sky__223459.mp4",
      "size": 53567939,
-     "mtime": 1796249380,
+     "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 06:39:15",
+     "seen_at": "2026-12-03 07:21:50",
      "uploaded_at": "2026-12-03 06:08:35",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -802,7 +854,20 @@
    "size": 12027808,
    "md5": "006729ae1cf1e8f21ab29e2fa524bac0",
    "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "288558508115330",
+     "name": "sunlight_rays__203449.mp4",
+     "size": 12027808,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 06:45:24",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "bg_test.mp4",
@@ -823,7 +888,20 @@
    "size": 2148306,
    "md5": "f87d82f6db50a4c348eb8589e2392739",
    "present": true,
-   "archived_at": "2026-12-03 02:50:47"
+   "archived_at": "2026-12-03 02:50:47",
+   "clouds": {
+    "yike": {
+     "fsid": "640187740527276",
+     "name": "bg_test.mp4",
+     "size": 2148306,
+     "mtime": 1796253390,
+     "present": true,
+     "seen_at": "2026-12-03 07:21:50",
+     "uploaded_at": "2026-12-03 06:55:35",
+     "album": "3215296144769706017",
+     "tid": "31796245213592466"
+    }
+   }
   },
   {
    "file": "sky__173137.mp4",
@@ -915,7 +993,7 @@
      "size": 6897907,
      "mtime": 1796117889,
      "present": true,
-     "seen_at": "2026-12-03 06:39:15",
+     "seen_at": "2026-12-03 07:21:50",
      "uploaded_at": "2026-12-03 04:57:25"
     }
    }
