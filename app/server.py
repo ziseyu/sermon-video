@@ -179,11 +179,48 @@ def _cloud_files(force: bool = False) -> list[dict]:
     return files
 
 
+def _album_files(album: str, tid: str, force: bool = False) -> list[dict]:
+    files: list[dict] = []
+    offset = 0
+    for _ in range(100):
+        data = _yike_json(
+            f"/api/files?force={'1' if force else '0'}"
+            f"&album={quote(str(album))}&tid={quote(str(tid))}"
+            f"&offset={offset}&limit=500",
+            timeout=180,
+        )
+        if not data.get("ok"):
+            raise RuntimeError(data.get("error") or "读取相册失败")
+        batch = data.get("files") or []
+        files.extend(batch)
+        if not data.get("has_more") or not batch:
+            break
+        offset += len(batch)
+    return files
+
+
+def _all_cloud_files(force: bool = False) -> list[dict]:
+    """根目录 + 所有相册，按 fsid 去重。相册里也可能有要同步的文件。"""
+    files = _cloud_files(force=force)
+    seen = {str(f.get("fsid") or "") for f in files}
+    albums = _yike_json("/api/albums", timeout=120).get("albums") or []
+    for album in albums:
+        album_id = str(album.get("id") or "")
+        if not album_id:
+            continue
+        for item in _album_files(album_id, str(album.get("tid") or ""), force=force):
+            fsid = str(item.get("fsid") or "")
+            if fsid and fsid not in seen:
+                seen.add(fsid)
+                files.append(item)
+    return files
+
+
 def _sync_cloud(files: list[dict] | None = None, force: bool = False) -> dict:
     if archive_mod is None:
         raise RuntimeError("tools/archive.py 不可用")
     if files is None:
-        files = _cloud_files(force=force)
+        files = _all_cloud_files(force=force)
     result = archive_mod.sync_cloud(files)
     _audit("云盘同步", f"云端 {result['cloud_files']} 个 · 命中 {result['matched']} · 云删 {result['deleted']}")
     return result
@@ -323,6 +360,8 @@ def upload_to_cloud(jid: str, rels: list[str], album: str, tid: str,
                 removed = delete_asset(rel)
                 _log(jid, f"  上传成功，已删本地 {', '.join(removed)}")
                 _audit("上传后删本地", "，".join(removed))
+            else:
+                _log(jid, "  本地文件保留（未勾选「上传后删本地」）")
         except Exception as exc:  # noqa: BLE001
             _log(jid, f"  失败：{exc}")
             _audit("上传云盘失败", f"{rel} · {exc}")
@@ -1181,19 +1220,18 @@ class Handler(BaseHTTPRequestHandler):
                     force = (qs.get("force") or ["0"])[0] == "1"
                     offset = max(0, int((qs.get("offset") or ["0"])[0]))
                     limit = min(120, max(1, int((qs.get("limit") or ["60"])[0])))
+                    album = (qs.get("album") or [""])[0]
+                    tid = (qs.get("tid") or [""])[0]
                     summary = None
                     if (qs.get("sync") or ["1"])[0] == "1":
-                        files = _cloud_files(force=force)
-                        summary = _sync_cloud(files)
-                        total = len(files)
-                    else:
-                        data = _yike_json(
-                            f"/api/files?force={'1' if force else '0'}"
-                            f"&offset={offset}&limit={limit}", timeout=180,
-                        )
-                        files = data.get("files") or []
-                        total = int(data.get("total") or 0)
-                    page = files[offset:offset + limit] if summary is not None else files
+                        summary = _sync_cloud(force=force)
+                    data = _yike_json(
+                        f"/api/files?force={'1' if force else '0'}"
+                        f"&album={quote(album)}&tid={quote(tid)}"
+                        f"&offset={offset}&limit={limit}", timeout=180,
+                    )
+                    page = data.get("files") or []
+                    total = int(data.get("total") or 0)
                     return self._json({
                         "ok": True, "files": page, "total": total,
                         "offset": offset, "has_more": offset + len(page) < total,

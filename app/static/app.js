@@ -126,8 +126,8 @@ function switchTab(name) {
   if (name === 'generate') loadLibrary();
   if (name === 'jobs') loadActions();
   if (name === 'yike') {
-    loadCloud();
     loadYikeAlbums();
+    loadCloudAlbums().then(() => loadCloud());
   }
 }
 
@@ -466,10 +466,10 @@ function renderLibrary(sel, videos, images) {
   }
 }
 
-async function loadYikeAlbums() {
-  const sel = $('#up-album');
+async function fillAlbumSelect(selector, storageKey, onChange) {
+  const sel = $(selector);
   if (!sel) return;
-  const saved = localStorage.getItem('yikeAlbum') || '';
+  const saved = localStorage.getItem(storageKey) || '';
   try {
     const data = await api('/api/yike/albums');
     const albums = data.albums || [];
@@ -481,10 +481,21 @@ async function loadYikeAlbums() {
       sel.appendChild(option);
     }
     if (saved && [...sel.options].some((o) => o.value === saved)) sel.value = saved;
-    sel.onchange = () => localStorage.setItem('yikeAlbum', sel.value);
+    sel.onchange = () => {
+      localStorage.setItem(storageKey, sel.value);
+      if (onChange) onChange(sel.value);
+    };
   } catch (e) {
     console.warn('读取一刻相册分类失败', e);
   }
+}
+
+async function loadYikeAlbums() {
+  await fillAlbumSelect('#up-album', 'yikeAlbum');
+}
+
+async function loadCloudAlbums() {
+  await fillAlbumSelect('#cloud-album', 'yikeCloudAlbum', () => loadCloud(false, false, false));
 }
 
 async function uploadOne(it) {
@@ -519,11 +530,15 @@ async function loadCloud(sync = true, force = false, append = false) {
     hint.textContent = append ? '继续读取…'
       : (force ? '重新读取全部云盘，可能要几分钟…' : '读取云盘…');
   }
+  const albumOpt = $('#cloud-album')?.selectedOptions?.[0];
+  const album = albumOpt?.value || '';
+  const tid = albumOpt?.dataset?.tid || '';
   try {
     const data = await api(
       '/api/yike/files?sync=' + (sync ? 1 : 0)
       + '&force=' + (force ? 1 : 0)
       + '&offset=' + offset + '&limit=60'
+      + (album ? '&album=' + encodeURIComponent(album) + '&tid=' + encodeURIComponent(tid) : '')
     );
     const page = data.files || [];
     state.cloudFiles = append ? [...(state.cloudFiles || []), ...page] : page;
@@ -591,9 +606,10 @@ function renderCloud() {
     const local = it.md5 && localByMd5.has(String(it.md5).toLowerCase());
     if (local) card.appendChild(el('div', 'badge cloud-badge', '已在素材库'));
 
-    const pull = el('button', 'card-pull', local ? '已在本地' : '拉回');
-    pull.disabled = !!local;
-    pull.title = local ? '这条内容已经在素材库里' : '下载回素材库，并按 MD5 并回档案';
+    const pull = el('button', 'card-pull', local ? '拉回（本机已有）' : '拉回');
+    pull.title = local
+      ? '本机已经有同内容文件；点一下会核对，已有就跳过'
+      : '下载回素材库，并按 MD5 并回档案';
     pull.onclick = async (ev) => {
       ev.stopPropagation();
       await pullCloud(it);
@@ -1129,7 +1145,7 @@ async function loadYike() {
 }
 
 (async function init() {
-  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions(), loadYikeAlbums()]);
+  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions(), loadYikeAlbums(), loadCloudAlbums()]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'yike', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();

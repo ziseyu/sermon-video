@@ -67,7 +67,7 @@
           </select>
         </label>
         <label class="hint up-remove-label" title="勾选后，上传成功才删本地；上传失败会保留">
-          <input type="checkbox" id="up-remove"> 上传后删本地
+          <input type="checkbox" id="up-remove" checked> 上传后删本地
         </label>
         <a id="btn-archive" class="hint" href="/api/archive.json">素材档案</a>
         <a id="btn-credits" class="hint" href="/api/credits.md">导出署名清单</a>
@@ -116,6 +116,11 @@ light rays streaming through cathedral windows, dust motes in air</textarea>
       <div class="compose-bar">
         <button id="btn-cloud-refresh" class="primary">刷新云盘</button>
         <button id="btn-cloud-sync">只同步档案</button>
+        <label class="hint">相册
+          <select id="cloud-album" class="mini-select">
+            <option value="">全部文件</option>
+          </select>
+        </label>
         <span id="cloud-status" class="hint"></span>
         <span class="spacer"></span>
         <a class="hint" href="http://127.0.0.1:8777" target="_blank" rel="noreferrer">打开一刻相册</a>
