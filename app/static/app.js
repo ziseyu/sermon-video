@@ -125,7 +125,10 @@ function switchTab(name) {
   if (name === 'materials') loadLibrary();
   if (name === 'generate') loadLibrary();
   if (name === 'jobs') loadActions();
-  if (name === 'yike') loadCloud();
+  if (name === 'yike') {
+    loadCloud();
+    loadYikeAlbums();
+  }
 }
 
 document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -463,15 +466,41 @@ function renderLibrary(sel, videos, images) {
   }
 }
 
+async function loadYikeAlbums() {
+  const sel = $('#up-album');
+  if (!sel) return;
+  const saved = localStorage.getItem('yikeAlbum') || '';
+  try {
+    const data = await api('/api/yike/albums');
+    const albums = data.albums || [];
+    sel.innerHTML = '<option value="">全部文件</option>';
+    for (const album of albums) {
+      const option = el('option', '', `${album.title}${album.count ? `（${album.count}）` : ''}`);
+      option.value = album.id;
+      option.dataset.tid = album.tid || '';
+      sel.appendChild(option);
+    }
+    if (saved && [...sel.options].some((o) => o.value === saved)) sel.value = saved;
+    sel.onchange = () => localStorage.setItem('yikeAlbum', sel.value);
+  } catch (e) {
+    console.warn('读取一刻相册分类失败', e);
+  }
+}
+
 async function uploadOne(it) {
   const removeAfter = !!$('#up-remove')?.checked;
+  const albumOpt = $('#up-album')?.selectedOptions?.[0];
+  const album = albumOpt?.value || '';
+  const tid = albumOpt?.dataset?.tid || '';
   if (removeAfter && !confirm(`上传成功后删除本地文件？\n${it.name}\n云盘里仍保留一份。`)) return;
   try {
     const res = await api('/api/yike/upload', {
       method: 'POST',
-      body: JSON.stringify({ rels: [it.rel], remove_after: removeAfter }),
+      body: JSON.stringify({
+        rels: [it.rel], album, tid, remove_after: removeAfter,
+      }),
     });
-    toast('开始上传：' + it.name);
+    toast(`开始上传：${it.name} → ${albumOpt?.textContent?.trim() || '全部文件'}`);
     switchTab('jobs');
     watchJob(res.job, '上传云盘');
   } catch (e) {
@@ -1100,7 +1129,7 @@ async function loadYike() {
 }
 
 (async function init() {
-  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions()]);
+  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions(), loadYikeAlbums()]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'yike', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();

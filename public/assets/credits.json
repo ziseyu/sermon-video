@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 04:33:53",
+ "generated_at": "2026-12-03 04:56:03",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -358,6 +358,23 @@
    "height": 2160,
    "duration": "7.840000",
    "id": "xqjInIc3Ng"
+  },
+  {
+   "md5": "7be846eb66d84fe66ce3d3ca270ef085",
+   "size": 11260942,
+   "file": "sky__f0J1etTrcQ.mp4",
+   "kind": "video",
+   "provider": "coverr",
+   "title": "A road in Norway ",
+   "author": "Coverr",
+   "page": "",
+   "license": "Coverr License",
+   "query": "sky",
+   "tags": "road, road trip, roadside, sky, lake, mountains, hills, autumn, trip, trees, grass, glade, norway, senja, outdoor, outside, travel, holiday, vacation, sunset, colorful, street, pov, shot, beautiful, peaceful, scenery, background, driving, nature",
+   "width": 1920,
+   "height": 1080,
+   "duration": "13.138125",
+   "id": "f0J1etTrcQ"
   },
   {
    "md5": "293e748f8f3896663d7c066a99cce90b",

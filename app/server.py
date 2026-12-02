@@ -125,8 +125,12 @@ def _archived_ids() -> set:
             match = re.search(r"__([0-9A-Za-z_-]+)$", stem)
             media_id = match.group(1) if match else ""
         if media_id and provider:
-            # 本地没有、云盘也确认删了：允许重新下载
-            if item.get("present") is False and item.get("cloud_present") is False:
+            clouds = item.get("clouds")
+            entries = [c for c in clouds.values() if isinstance(c, dict)] \
+                if isinstance(clouds, dict) else []
+            # 本地没有、所有云盘也确认删了：允许重新下载
+            if item.get("present") is False and entries \
+                    and all(c.get("present") is False for c in entries):
                 continue
             seen.add((provider, media_id))
             clean = re.sub(r"[^0-9A-Za-z_-]+", "", media_id)
@@ -340,7 +344,8 @@ def pull_from_cloud(jid: str, items: list[dict]) -> None:
             md5 = str(cloud.get("md5") or "").lower()
             if not fsid:
                 raise RuntimeError("缺少 fsid")
-            hit = archive_mod._cloud_hit(archive_items, md5=md5, name=name, fsid=fsid)
+            hit = archive_mod._cloud_hit(
+                archive_items, md5=md5, name=name, fsid=fsid, provider="yike")
             dest, rel = _pull_destination(cloud, hit)
             if dest.exists():
                 same = bool(md5) and _file_md5(dest) == md5
@@ -856,7 +861,10 @@ def library() -> dict:
     if archive_mod is not None:
         try:
             for record in archive_mod.load().get("items") or []:
-                if record.get("cloud_present"):
+                clouds = record.get("clouds")
+                entries = [c for c in clouds.values() if isinstance(c, dict)] \
+                    if isinstance(clouds, dict) else []
+                if any(c.get("present") for c in entries):
                     cloud_map[str(record.get("file") or "")] = record
         except Exception:  # noqa: BLE001
             pass
@@ -1161,6 +1169,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"ok": True, **_yike_json("/api/status", timeout=10)})
                 except Exception as exc:  # noqa: BLE001
                     return self._json({"ok": False, "error": str(exc)}, 503)
+            if path == "/api/yike/albums":
+                try:
+                    data = _yike_json("/api/albums", timeout=120)
+                    return self._json({"ok": True, "albums": data.get("albums") or []})
+                except Exception as exc:  # noqa: BLE001
+                    return self._json({"ok": False, "error": str(exc)}, 502)
             if path == "/api/yike/files":
                 try:
                     force = (qs.get("force") or ["0"])[0] == "1"

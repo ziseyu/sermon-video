@@ -39,7 +39,9 @@ ARCHIVE = ASSETS / "archive.json"
 MARKDOWN = ROOT / "out" / "ARCHIVE.md"
 
 _LOCK = threading.RLock()
-CLOUD_FIELDS = (
+# 云盘按 provider 分开存：yike 一刻相册，以后加 123 直接加一个 key。
+# 老档案的 cloud_fsid/cloud_present 会迁移到 clouds.yike。
+LEGACY_CLOUD_FIELDS = (
     "cloud_fsid", "cloud_name", "cloud_size", "cloud_mtime",
     "cloud_present", "cloud_seen_at", "uploaded_at",
 )
@@ -57,6 +59,61 @@ def _now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _clouds_of(item: dict) -> dict:
+    clouds = item.get("clouds")
+    if not isinstance(clouds, dict):
+        clouds = {}
+        item["clouds"] = clouds
+    return clouds
+
+
+def _cloud_of(item: dict, provider: str, create: bool = False) -> dict | None:
+    clouds = item.get("clouds")
+    if not isinstance(clouds, dict):
+        if not create:
+            return None
+        clouds = {}
+        item["clouds"] = clouds
+    entry = clouds.get(provider)
+    if not isinstance(entry, dict):
+        if not create:
+            return None
+        entry = {}
+        clouds[provider] = entry
+    return entry
+
+
+def _cloud_entries(item: dict) -> list[dict]:
+    clouds = item.get("clouds")
+    if not isinstance(clouds, dict):
+        return []
+    return [entry for entry in clouds.values() if isinstance(entry, dict)]
+
+
+def _migrate_clouds(item: dict) -> dict:
+    """把老的扁平 cloud_* 字段搬进 clouds.yike，之后只认 provider 分桶。"""
+    if not any(field in item for field in LEGACY_CLOUD_FIELDS):
+        return item
+    entry = _cloud_of(item, "yike", create=True)
+    if item.get("cloud_fsid"):
+        entry["fsid"] = str(item["cloud_fsid"])
+    if item.get("cloud_name"):
+        entry["name"] = item["cloud_name"]
+    if item.get("cloud_size") is not None:
+        entry["size"] = int(item.get("cloud_size") or 0)
+    if item.get("cloud_mtime") is not None:
+        entry["mtime"] = int(item.get("cloud_mtime") or 0)
+    if item.get("cloud_present") is not None:
+        entry["present"] = item["cloud_present"]
+    if item.get("cloud_seen_at"):
+        entry["seen_at"] = item["cloud_seen_at"]
+    if item.get("uploaded_at"):
+        entry["uploaded_at"] = item["uploaded_at"]
+    for field in LEGACY_CLOUD_FIELDS:
+        item.pop(field, None)
+    return item
+
+
 def load() -> dict:
     """读现有档案；读不懂就当空档案。"""
     if not ARCHIVE.exists():
@@ -66,17 +123,19 @@ def load() -> dict:
     except (json.JSONDecodeError, OSError):
         return {"generated_at": "", "items": []}
     if isinstance(data, list):
-        return {"generated_at": "", "items": [i for i in data if isinstance(i, dict)]}
+        return {"generated_at": "", "items": [_migrate_clouds(i) for i in data if isinstance(i, dict)]}
     items = data.get("items")
     return {
         "generated_at": data.get("generated_at") or "",
         "note": data.get("note") or "",
-        "items": [i for i in items if isinstance(i, dict)] if isinstance(items, list) else [],
+        "items": [_migrate_clouds(i) for i in items if isinstance(i, dict)]
+        if isinstance(items, list) else [],
     }
 
 
 def save_items(items: list[dict], json_path: Path = ARCHIVE, note: str = "") -> Path:
     """原子写入：先写 .tmp 再替换，避免断电/并发留下半个 json。"""
+    items = [_migrate_clouds(i) for i in items]
     payload = {
         "generated_at": _now(),
         "note": note or "按文件 MD5 存档的素材索引；AI 可读 json，人看 ARCHIVE.md。",
@@ -104,14 +163,18 @@ def _key(item: dict) -> str:
     return f"src:{item.get('provider') or ''}:{item.get('file') or ''}"
 
 
-def _cloud_hit(items: list[dict], md5: str = "", name: str = "", fsid: str = "") -> dict | None:
-    """按 fsid → MD5 → 文件名找档案里的一条。"""
+def _cloud_hit(items: list[dict], md5: str = "", name: str = "",
+               fsid: str = "", provider: str | None = None) -> dict | None:
+    """按 fsid → MD5 → 文件名找档案里的一条。provider 给了就只看那个云盘。"""
     fsid = str(fsid or "")
     md5 = str(md5 or "").lower()
     name = str(name or "")
     if fsid:
         for item in items:
-            if str(item.get("cloud_fsid") or "") == fsid:
+            clouds = item.get("clouds") if isinstance(item.get("clouds"), dict) else {}
+            entries = [clouds.get(provider)] if provider else list(clouds.values())
+            if any(isinstance(e, dict) and str(e.get("fsid") or "") == fsid
+                   for e in entries):
                 return item
     if md5:
         for item in items:
@@ -168,9 +231,8 @@ def build() -> list[dict]:
             cur = present.pop(key)
             cur["archived_at"] = old.get("archived_at") or cur["archived_at"]
             # 云端状态是档案独有的，磁盘扫描补不出来
-            for field in CLOUD_FIELDS:
-                if field in old and field not in cur:
-                    cur[field] = old[field]
+            if isinstance(old.get("clouds"), dict) and not cur.get("clouds"):
+                cur["clouds"] = old["clouds"]
             # 旧记录里的语义信息（如手工补的标签）不能丢
             if not cur["tags"]:
                 cur["tags"] = _tags_of(old.get("tags"))
@@ -199,44 +261,47 @@ def write(items: list[dict], json_path: Path = ARCHIVE) -> Path:
 
 
 def mark_cloud(fsid: str, name: str = "", md5: str = "", size: int = 0,
-               mtime: int = 0, uploaded: bool = False) -> dict | None:
-    """上传成功 / 云盘事件：把某条素材标成「在云盘」。返回命中的档案条目。"""
+               mtime: int = 0, uploaded: bool = False,
+               provider: str = "yike") -> dict | None:
+    """上传成功 / 云盘事件：把某条素材标成「在这个云盘」。"""
     with _LOCK:
         payload = load()
         items = payload.get("items") or []
-        hit = _cloud_hit(items, md5=md5, name=name, fsid=fsid)
+        hit = _cloud_hit(items, md5=md5, name=name, fsid=fsid, provider=provider)
         if hit is None:
             return None
-        hit["cloud_fsid"] = str(fsid)
-        hit["cloud_name"] = name or hit.get("file") or ""
-        hit["cloud_size"] = int(size or hit.get("size") or 0)
-        hit["cloud_mtime"] = int(mtime or 0)
-        hit["cloud_present"] = True
-        hit["cloud_seen_at"] = _now()
+        entry = _cloud_of(hit, provider, create=True)
+        entry["fsid"] = str(fsid)
+        entry["name"] = name or hit.get("file") or ""
+        entry["size"] = int(size or hit.get("size") or 0)
+        entry["mtime"] = int(mtime or 0)
+        entry["present"] = True
+        entry["seen_at"] = _now()
         if uploaded:
-            hit["uploaded_at"] = _now()
+            entry["uploaded_at"] = _now()
         if not hit.get("md5") and md5:
             hit["md5"] = str(md5).lower()
         save_items(items)
         return hit
 
 
-def mark_cloud_deleted(fsid: str) -> dict | None:
-    """云盘里删除了：标 cloud_present=False（本地记录仍保留）。"""
+def mark_cloud_deleted(fsid: str, provider: str = "yike") -> dict | None:
+    """云盘里删除了：标这个 provider 的 present=False（本地记录仍保留）。"""
     with _LOCK:
         payload = load()
         items = payload.get("items") or []
-        hit = _cloud_hit(items, fsid=fsid)
+        hit = _cloud_hit(items, fsid=fsid, provider=provider)
         if hit is None:
             return None
-        hit["cloud_present"] = False
-        hit["cloud_seen_at"] = _now()
+        entry = _cloud_of(hit, provider, create=True)
+        entry["present"] = False
+        entry["seen_at"] = _now()
         save_items(items)
         return hit
 
 
-def sync_cloud(files: list[dict]) -> dict:
-    """用云盘文件列表刷新档案：命中就标在云盘，之前有 fsid 但这回没出现的标删除。
+def sync_cloud(files: list[dict], provider: str = "yike") -> dict:
+    """用某个云盘的文件列表刷新档案：命中标在云盘，之前有 fsid 但这回没出现的标删除。
 
     匹配顺序：MD5 → 文件名。云盘列表通常带 md5，所以改名也能认。
     """
@@ -256,28 +321,35 @@ def sync_cloud(files: list[dict]) -> dict:
                 md5=cloud.get("md5") or "",
                 name=cloud.get("name") or "",
                 fsid=fsid,
+                provider=provider,
             )
             if hit is None:
                 continue
-            hit["cloud_fsid"] = fsid
-            hit["cloud_name"] = cloud.get("name") or hit.get("file") or ""
-            hit["cloud_size"] = int(cloud.get("size") or hit.get("size") or 0)
-            hit["cloud_mtime"] = int(cloud.get("mtime") or 0)
-            hit["cloud_present"] = True
-            hit["cloud_seen_at"] = now
+            entry = _cloud_of(hit, provider, create=True)
+            entry["fsid"] = fsid
+            entry["name"] = cloud.get("name") or hit.get("file") or ""
+            entry["size"] = int(cloud.get("size") or hit.get("size") or 0)
+            entry["mtime"] = int(cloud.get("mtime") or 0)
+            entry["present"] = True
+            entry["seen_at"] = now
             matched += 1
         deleted = 0
         for hit in items:
-            fsid = str(hit.get("cloud_fsid") or "")
+            entry = _cloud_of(hit, provider)
+            fsid = str((entry or {}).get("fsid") or "")
             if fsid and fsid not in seen_fsids:
-                if hit.get("cloud_present") is not False:
+                if entry.get("present") is not False:
                     deleted += 1
-                hit["cloud_present"] = False
-                hit["cloud_seen_at"] = now
+                entry["present"] = False
+                entry["seen_at"] = now
         save_items(items)
-        local_only = sum(1 for h in items if h.get("present") and not h.get("cloud_present"))
-        cloud_only = sum(1 for h in items if not h.get("present") and h.get("cloud_present"))
-        missing = sum(1 for h in items if not h.get("present") and h.get("cloud_present") is False)
+        local_only = sum(1 for h in items if h.get("present") and not any(
+            e.get("present") for e in _cloud_entries(h)))
+        cloud_only = sum(1 for h in items if not h.get("present") and any(
+            e.get("present") for e in _cloud_entries(h)))
+        missing = sum(1 for h in items if not h.get("present")
+                      and _cloud_entries(h)
+                      and all(e.get("present") is False for e in _cloud_entries(h)))
         return {
             "cloud_files": len(files),
             "matched": matched,
@@ -303,11 +375,12 @@ def render_markdown(items: list[dict]) -> str:
     for it in items:
         dims = f"{it['width']}×{it['height']}" if it.get("width") else "—"
         dur = f"{it['duration']}s" if it.get("duration") else "—"
+        clouds = _cloud_entries(it)
         if it.get("present"):
             state = "本地"
-        elif it.get("cloud_present") is True:
+        elif any(c.get("present") for c in clouds):
             state = "仅云盘"
-        elif it.get("cloud_present") is False:
+        elif clouds and all(c.get("present") is False for c in clouds):
             state = "两处都没有"
         else:
             state = "已归档（未同步）"
@@ -333,7 +406,7 @@ def find(term: str) -> list[dict]:
     term = term.lower().strip()
     if not term:
         return []
-    fields = ("file", "title", "tags", "query", "author", "provider", "md5", "id", "cloud_name")
+    fields = ("file", "title", "tags", "query", "author", "provider", "md5", "id", "clouds")
     return [
         it for it in build()
         if any(term in str(it.get(f) or "").lower() for f in fields)
@@ -357,7 +430,7 @@ def main() -> None:
         hits = find(args.find)
         print(f"匹配 “{args.find}”：{len(hits)} 条")
         for it in hits:
-            cloud = "☁" if it.get("cloud_present") else ""
+            cloud = "☁" if any(c.get("present") for c in _cloud_entries(it)) else ""
             print(f"  [{it['source']}]{cloud} {it['file']}  {it['width']}×{it['height']}")
             if it["title"]:
                 print(f"    标题：{it['title'][:70]}")
@@ -376,7 +449,7 @@ def main() -> None:
     videos = sum(1 for i in items if i["kind"] == "video")
     images = sum(1 for i in items if i["kind"] == "image")
     here = sum(1 for i in items if i.get("present"))
-    cloud = sum(1 for i in items if i.get("cloud_present"))
+    cloud = sum(1 for i in items if any(c.get("present") for c in _cloud_entries(i)))
     print(f"档案：{len(items)} 条（视频 {videos} / 图片 {images}；本地 {here} / 云盘 {cloud}）")
     print(f"  {dest}")
     print(f"  {MARKDOWN}")

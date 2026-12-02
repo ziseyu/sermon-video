@@ -94,6 +94,13 @@
   网盘的 `handle_delete` 与上传完成会 POST `/api/yike/cloud_event`，工作台即时更新档案；
   官方 App 里的删除要等手动「同步档案」。拉回文件优先放回档案里的原 `rel`，认不出落
   `assets/yike/1080|images`，按 MD5 并回原来源。
+- **上传目标相册**：素材库标题旁 `#up-album` 从 `/api/yike/albums` 拉一刻相册的分类，
+  默认「全部文件」（album/tid 为空 = 根目录），选择记在 localStorage。以后接 123 云盘时，
+  档案用 `clouds.<provider>` 分桶（目前 `clouds.yike`），旧扁平 `cloud_*` 字段会自动迁移。
+- **接 123 云盘的位置**：档案层已经 provider 化；服务层只需再写一个 123 驱动（列目录/
+  上传/下载/删除，字段对齐 `fsid,name,size,mtime,md5,kind`），把 `_yike_json` 换成
+  `_cloud_json(provider, ...)`，`mark_cloud/sync_cloud/mark_cloud_deleted` 传 `provider="123"`；
+  界面把「④ 云盘」拆成 provider 切换即可，不用再动 archive.json 结构。
 
 ### 已知没做的
 

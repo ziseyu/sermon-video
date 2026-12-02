@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-03 04:47:40",
+ "generated_at": "2026-12-03 05:16:11",
  "note": "按文件 MD5 存档的素材索引；AI 可读 json，人看 ARCHIVE.md。",
- "count": 41,
+ "count": 42,
  "items": [
   {
    "file": "ai_000.png",
@@ -861,8 +861,40 @@
    "duration": null,
    "size": 455223,
    "md5": "598735f6db9765daf165f118668b3eb6",
-   "present": true,
+   "present": false,
    "archived_at": "2026-12-03 03:52:20"
+  },
+  {
+   "file": "TG-2022-07-21-185538079.mp4",
+   "rel": "assets/yike/1080/TG-2022-07-21-185538079.mp4",
+   "kind": "video",
+   "provider": "yike",
+   "source": "一刻相册回传",
+   "id": "",
+   "title": "",
+   "tags": "",
+   "query": "",
+   "author": "",
+   "page": "",
+   "license": "来源见档案",
+   "width": 0,
+   "height": 0,
+   "duration": null,
+   "size": 6897907,
+   "md5": "16a70e16609cebf3ac8f74fa614562fa",
+   "present": true,
+   "archived_at": "2026-12-03 04:56:59",
+   "clouds": {
+    "yike": {
+     "fsid": "438213472639017",
+     "name": "TG-2022-07-21-185538079.mp4",
+     "size": 6897907,
+     "mtime": 1796117889,
+     "present": true,
+     "seen_at": "2026-12-03 05:00:31",
+     "uploaded_at": "2026-12-03 04:57:25"
+    }
+   }
   }
  ]
 }
