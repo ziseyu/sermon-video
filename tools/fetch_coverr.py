@@ -29,6 +29,7 @@ Coverr 视频素材批量下载器（仅用 Python 标准库）。
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -38,6 +39,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import http_download
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "public" / "assets" / "coverr"
@@ -99,7 +102,7 @@ def make_opener(proxy: str | None):
     return urllib.request.build_opener()
 
 
-def get_json(opener, url: str, *, key: str, retries: int = 3) -> dict:
+def get_json(opener, url: str, *, key: str, retries: int = 5) -> dict:
     for attempt in range(retries):
         try:
             req = urllib.request.Request(
@@ -119,9 +122,10 @@ def get_json(opener, url: str, *, key: str, retries: int = 3) -> dict:
                     "Coverr API key 无效、过期或没有访问权限。"
                 ) from exc
             raise RuntimeError(f"Coverr API 请求失败：HTTP {exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.IncompleteRead, http.client.RemoteDisconnected) as exc:
             if attempt == retries - 1:
-                raise
+                raise RuntimeError(f"Coverr 请求失败：{exc}") from exc
             print(f"  网络异常（{exc}），重试 …")
             time.sleep(3)
     raise RuntimeError("Coverr API 请求失败")
@@ -134,26 +138,9 @@ def _check_media_url(url: str) -> str:
     return url
 
 
-def download(opener, url: str, dest: Path, retries: int = 3) -> int:
+def download(opener, url: str, dest: Path, retries: int = 8) -> int:
     url = _check_media_url(url)
-    for attempt in range(retries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with opener.open(req, timeout=180) as resp, open(dest, "wb") as handle:
-                total = 0
-                while True:
-                    chunk = resp.read(1 << 16)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    total += len(chunk)
-            return total
-        except (urllib.error.URLError, TimeoutError):
-            if attempt == retries - 1:
-                dest.unlink(missing_ok=True)
-                raise
-            time.sleep(3)
-    return 0
+    return http_download.fetch(opener, url, dest, retries=retries)
 
 
 # ---------------------------------------------------------------- selection
@@ -193,18 +180,40 @@ def search(
     target: float,
     *,
     page_size: int = 20,
+    pages: int = 1,
 ) -> tuple[list[tuple[float, dict]], int]:
-    params = {
-        "query": query,
-        "page": 0,
-        "page_size": max(1, min(50, int(page_size))),
-        "filter": "is_vertical:false,is_premium:false",
-        "sort": "popular",
-        "urls": "true",
-    }
-    url = SEARCH_API + "?" + urllib.parse.urlencode(params)
-    data = get_json(opener, url, key=key)
-    hits = data.get("hits") or []
+    size = max(1, min(50, int(page_size)))
+    pages = max(1, min(int(pages), 10))
+    seen: set = set()
+    hits: list[dict] = []
+    total = 0
+    for page in range(pages):
+        params = {
+            "query": query,
+            "page": page,
+            "page_size": size,
+            "filter": "is_vertical:false,is_premium:false",
+            "sort": "popular",
+            "urls": "true",
+        }
+        url = SEARCH_API + "?" + urllib.parse.urlencode(params)
+        try:
+            data = get_json(opener, url, key=key)
+        except Exception:
+            # 第 2 页失败时保留第 1 页结果，别让整个搜索报错
+            if hits:
+                break
+            raise
+        total = int(data.get("total") or total)
+        batch = data.get("hits") or []
+        for hit in batch:
+            hid = hit.get("id") or hit.get("slug")
+            if hid in seen:
+                continue
+            seen.add(hid)
+            hits.append(hit)
+        if len(batch) < size:
+            break
 
     candidates: list[tuple[float, dict]] = []
     for hit in hits:
@@ -222,7 +231,7 @@ def search(
         candidates.append((score(hit, target), hit))
 
     candidates.sort(key=lambda item: item[0], reverse=True)
-    return candidates, int(data.get("total") or len(hits))
+    return candidates, total or len(hits)
 
 
 def queries_from_episode(path: Path) -> list[str]:

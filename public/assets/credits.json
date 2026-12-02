@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-02 22:13:56",
+ "generated_at": "2026-12-03 00:30:05",
  "note": "按文件 MD5 登记素材来源。从网盘下回来的文件可以用 --scan 认领。",
  "items": [
   {
@@ -133,6 +133,42 @@
    "page": "",
    "license": "Coverr License",
    "query": "clouds sky"
+  },
+  {
+   "md5": "a5b44febb5457ff24599465c769834d7",
+   "size": 18541489,
+   "file": "green_leaves__BxLxwvKDDY.mp4",
+   "kind": "video",
+   "provider": "coverr",
+   "title": "A view of a river",
+   "author": "Coverr",
+   "page": "",
+   "license": "Coverr License",
+   "query": "green leaves"
+  },
+  {
+   "md5": "d4a327731c60c9d8262ad7a7f9df9743",
+   "size": 6626629,
+   "file": "green_leaves__xqjInIc3Ng.mp4",
+   "kind": "video",
+   "provider": "coverr",
+   "title": "Sun shining on leaves",
+   "author": "Coverr",
+   "page": "",
+   "license": "Coverr License",
+   "query": "green leaves"
+  },
+  {
+   "md5": "293e748f8f3896663d7c066a99cce90b",
+   "size": 7976250,
+   "file": "sky__PaO9XJuqN5.mp4",
+   "kind": "video",
+   "provider": "coverr",
+   "title": "White horse ",
+   "author": "Coverr",
+   "page": "",
+   "license": "Coverr License",
+   "query": "sky"
   },
   {
    "md5": "8dec6463046ad23c2ae86827ca0eb4a4",

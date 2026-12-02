@@ -44,6 +44,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import http_download
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "public" / "assets" / "pexels"
 MANIFEST = ASSETS / "manifest.json"
@@ -160,18 +162,30 @@ def _has_module(name: str) -> bool:
 def parse_initial_data(html: str) -> dict:
     match = NEXT_DATA_RE.search(html)
     if not match:
+        if not html.strip():
+            raise RuntimeError(
+                "Pexels 打不开：浏览器没能加载页面。多半是代理节点连不上 pexels.com，"
+                "换个节点 / 确认代理在运行后再试。"
+            )
         head = html[:200].replace("\n", " ")
         raise RuntimeError(f"页面里没有 __NEXT_DATA__（可能被 Cloudflare 拦了）：{head!r}")
     return json.loads(match.group(1))["props"]["pageProps"]["initialData"]
 
 
-def html_via_browser(browser: _Browser, url: str, wait_s: int = 45) -> str:
-    """打开页面，等 __NEXT_DATA__。失败重试一次。"""
+def html_via_browser(browser: _Browser, url: str, wait_s: int = 25) -> str:
+    """打开页面，等 __NEXT_DATA__。超时就重开一页再试。"""
     page = browser.browser.new_page()
     try:
         html = ""
         for attempt in range(2):
-            page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=35_000)
+            except Exception:  # noqa: BLE001
+                # 代理抖动时导航会超时，等一下再试
+                page.close()
+                page = browser.browser.new_page()
+                time.sleep(4)
+                continue
             try:
                 page.wait_for_selector(
                     "script#__NEXT_DATA__", state="attached", timeout=wait_s * 1000
@@ -181,8 +195,7 @@ def html_via_browser(browser: _Browser, url: str, wait_s: int = 45) -> str:
             html = page.content()
             if "__NEXT_DATA__" in html:
                 return html
-            if attempt == 0:
-                time.sleep(3)
+            time.sleep(3)
         return html
     finally:
         page.close()
@@ -375,33 +388,14 @@ def _check_media_url(url: str) -> str:
     return url
 
 
-def download(opener, url: str, dest: Path, retries: int = 3) -> int:
+def download(opener, url: str, dest: Path, retries: int = 8) -> int:
     """CDN 直下（不受 Cloudflare 保护）。opener 可为 None。"""
     url = _check_media_url(url)
     dest = Path(dest)
     if dest.exists() and dest.stat().st_size > 1024:
         return dest.stat().st_size
     opener = opener or urllib.request.build_opener()
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    last = None
-    for attempt in range(retries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with opener.open(req, timeout=180) as resp, open(tmp, "wb") as handle:
-                total = 0
-                while True:
-                    chunk = resp.read(1 << 16)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    total += len(chunk)
-            tmp.replace(dest)
-            return total
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            last = exc
-            time.sleep(2 * (attempt + 1))
-    tmp.unlink(missing_ok=True)
-    raise RuntimeError(f"下载失败：{last}")
+    return http_download.fetch(opener, url, dest, retries=retries)
 
 
 # ---------------------------------------------------------------- 主流程

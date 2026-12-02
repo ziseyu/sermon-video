@@ -204,8 +204,10 @@ def search_materials(
             raise RuntimeError("tools/fetch_coverr.py 不可用")
         key = cr.read_key()          # 没配 key 时抛带指引的 RuntimeError
         opener = cr.make_opener(None)
+        # 每页 50 条、翻 2 页；之前只取 20 条，时长一筛就只剩个位数
         candidates, _total = cr.search(
-            opener, key, q, min_dur, max_dur, target
+            opener, key, q, min_dur, max_dur, target,
+            page_size=50, pages=2,
         )
         return [cr.item_from_hit(hit) for _score, hit in candidates]
 
@@ -216,9 +218,9 @@ def search_materials(
             raise RuntimeError(
                 "缺少浏览器依赖：pip install cloakbrowser（推荐）或 pip install playwright"
             )
-        # 搜索页缓慢（真实浏览器 ~10s/页），默认翻 2 页凑够横屏素材
+        # 搜索页缓慢（真实浏览器 ~10s/页）；每页只剩 8~12 条横屏，翻 4 页才够看
         return px.search(
-            q, max_width=1920, pages=2,
+            q, max_width=1920, pages=4,
             min_dur=min_dur, max_dur=max_dur, target=target,
         )
 
@@ -228,7 +230,8 @@ def search_materials(
         raise RuntimeError("tools/fetch_pixabay.py 不可用")
     key = pb.read_key()
     opener = pb.make_opener(None)
-    candidates, _total = pb.search(opener, key, q, min_dur, max_dur, target)
+    # 每页 50 条，翻 3 页 ≈ 150 条原始候选；之前只拿第 1 页，筛完就少
+    candidates, _total = pb.search(opener, key, q, min_dur, max_dur, target, pages=3)
     out = []
     for _score, hit, variant in candidates:
         videos = hit.get("videos") or {}
@@ -331,6 +334,7 @@ def download_items(
             manifest = []
     known = {m.get("file") for m in manifest}
     slug = _slug(query)
+    failed = 0
 
     for i, it in enumerate(items, 1):
         media_id = re.sub(r"[^0-9A-Za-z_-]+", "", str(it.get("id") or "")) or "video"
@@ -349,7 +353,17 @@ def download_items(
             f"[{i}/{len(items)}] 下载 {name}  "
             f"{it.get('width')}x{it.get('height')}  {size}",
         )
-        got = module.download(opener, it["url"], dest)
+        try:
+            got = module.download(opener, it["url"], dest)
+        except Exception as exc:  # noqa: BLE001
+            _log(jid, f"  失败：{exc}")
+            failed += 1
+            continue
+        if dest.exists() and dest.stat().st_size < 1024:
+            _log(jid, "  失败：文件太小，已删除")
+            dest.unlink(missing_ok=True)
+            failed += 1
+            continue
         manifest.append({
             "file": name, "provider": provider, "query": query, "id": it["id"],
             "title": it.get("title"),
@@ -360,6 +374,8 @@ def download_items(
         known.add(name)
 
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if failed:
+        _log(jid, f"有 {failed} 个文件下载失败，其余继续")
     _log(jid, "转码 1080p …")
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
@@ -578,8 +594,11 @@ class Handler(BaseHTTPRequestHandler):
                         float((qs.get("target") or ["10"])[0]),
                         provider=provider,
                     )
-                except (RuntimeError, ValueError) as exc:
-                    return self._json({"error": str(exc)}, 400)
+                except Exception as exc:  # noqa: BLE001
+                    # 网络抖动（代理半截响应）之类也回给前端，别让界面只看到 500
+                    return self._json(
+                        {"error": f"{type(exc).__name__}: {exc}"}, 400
+                    )
                 return self._json(
                     {"query": q, "provider": provider, "items": items}
                 )

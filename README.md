@@ -200,7 +200,11 @@ python tools/fetch_pexels.py --episode episodes/demo_sermon.json -n 2
 - 只收横屏、宽度 ≥1280、默认挑 ≤1920 的最宽档，下载后统一转 1080p。
 - 素材授权 Pexels License，可免费商用、不强制署名；抓网页与官方 ToS 有冲突，
   建议自用、低频。详见 `tools/pexels-说明.md`。
-- 工作台里每次 Pexels 搜索要开浏览器，约 10~20 秒，属正常现象。
+- 工作台里每次 Pexels 搜索要开浏览器：**翻 4 页、约 30~60 秒**，属正常现象；
+  每页横屏只剩 8~12 条，只翻 1 页会显得「没素材」。
+- Pexels 的网页和 CDN 都要求代理能连上 `pexels.com`。某些代理节点会单独卡掉
+  Pexels（Google / Pixabay 正常但 Pexels 超时），这时搜索会提示
+  「Pexels 打不开」，换个节点重试即可。
 
 中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
 
@@ -213,6 +217,13 @@ python tools/normalize_clips.py --provider pexels
 
 统一转成 1920×1080 / 30fps / 无音轨 / faststart，分别输出到
 `public/assets/<source>/1080/`，episode JSON 里引用对应子目录。
+
+下载本身走 `tools/http_download.py` 的**断点续传**：这台机器的系统代理经常在
+约 2MB 处掐断连接，旧写法会把半截 mp4 当成功，转码时才报 partial file。
+现在按 `Content-Length` 核对，断了就发 `Range` 续传，没拿满就重试，绝不落坏文件。
+
+搜索条数：Pixabay 翻 3 页（约 150 条原始候选）、Coverr 每页 50 条翻 2 页、
+Pexels 翻 4 页，再按时长/横屏筛选。
 
 GitHub Actions 需要两个仓库 Secret：`PIXABAY_KEY`、`COVERR_KEY`。
 Pexels 不需要 Secret，但 CI 里没有 CloakBrowser，因此云端不会自动抓 Pexels。

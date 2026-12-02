@@ -28,6 +28,7 @@ Pixabay 视频素材批量下载器（仅用 Python 标准库，无需 pip 安�
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -36,6 +37,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import http_download
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "public" / "assets" / "pixabay"
@@ -93,7 +96,7 @@ def make_opener(proxy: str | None):
     return urllib.request.build_opener()
 
 
-def get_json(opener, url: str, retries: int = 3) -> dict:
+def get_json(opener, url: str, retries: int = 5) -> dict:
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -106,32 +109,19 @@ def get_json(opener, url: str, retries: int = 3) -> dict:
                 time.sleep(wait)
                 continue
             raise
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.IncompleteRead, http.client.RemoteDisconnected) as e:
+            # 代理不稳时常出现半截响应（IncompleteRead），这类是暂时性的，重试即可
             if attempt == retries - 1:
-                raise
+                raise RuntimeError(f"Pixabay 请求失败：{e}") from e
             print(f"  网络异常（{e}），重试 …")
             time.sleep(3)
     raise RuntimeError("请求失败")
 
 
-def download(opener, url: str, dest: Path, retries: int = 3) -> int:
-    for attempt in range(retries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with opener.open(req, timeout=180) as resp, open(dest, "wb") as f:
-                total = 0
-                while True:
-                    chunk = resp.read(1 << 16)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    total += len(chunk)
-            return total
-        except (urllib.error.URLError, TimeoutError):
-            if attempt == retries - 1:
-                dest.unlink(missing_ok=True)
-                raise
-            time.sleep(3)
+def download(opener, url: str, dest: Path, retries: int = 8) -> int:
+    # 走断点续传下载器：系统代理会在 ~2MB 处断流，半截 mp4 会毁掉转码
+    return http_download.fetch(opener, url, dest, retries=retries)
     return 0
 
 
@@ -167,21 +157,49 @@ def score(hit: dict, v: dict, target: float) -> float:
     return s
 
 
-def search(opener, key: str, query: str, min_dur: float, max_dur: float, target: float):
-    params = {
-        "key": key,
-        "q": query,
-        "lang": "en",
-        "video_type": "film",
-        "orientation": "horizontal",
-        "min_width": 1920,
-        "safesearch": "true",
-        "order": "popular",
-        "per_page": 50,
-    }
-    url = API + "?" + urllib.parse.urlencode(params)
-    data = get_json(opener, url)
-    hits = data.get("hits", [])
+def search(opener, key: str, query: str, min_dur: float, max_dur: float, target: float,
+           *, pages: int = 1):
+    """翻 pages 页（每页 50 条，Pixabay 单页上限），筛完再排序返回候选。
+
+    之前只取第 1 页，热门关键词也就 20~30 条能过时长筛选，看着像「没素材」。
+    """
+    per_page = 50
+    pages = max(1, min(int(pages), 10))
+    seen: set = set()
+    hits: list[dict] = []
+    total = 0
+    for page in range(1, pages + 1):
+        params = {
+            "key": key,
+            "q": query,
+            "lang": "en",
+            "video_type": "film",
+            "orientation": "horizontal",
+            "min_width": 1920,
+            "safesearch": "true",
+            "order": "popular",
+            "per_page": per_page,
+            "page": page,
+        }
+        url = API + "?" + urllib.parse.urlencode(params)
+        try:
+            data = get_json(opener, url)
+        except Exception:
+            # 第 2、3 页请求失败时，已经拿到的结果照常返回，别让整个搜索报错
+            if hits:
+                break
+            raise
+        total = int(data.get("totalHits") or total)
+        batch = data.get("hits", [])
+        for hit in batch:
+            hid = hit.get("id")
+            if hid in seen:
+                continue
+            seen.add(hid)
+            hits.append(hit)
+        if len(batch) < per_page:
+            break
+        time.sleep(RATE_LIMIT_SEC)
 
     candidates = []
     for hit in hits:
@@ -194,7 +212,7 @@ def search(opener, key: str, query: str, min_dur: float, max_dur: float, target:
         candidates.append((score(hit, v, target), hit, v))
 
     candidates.sort(key=lambda x: x[0], reverse=True)
-    return candidates, data.get("totalHits", len(hits))
+    return candidates, total or len(hits)
 
 
 # ---------------------------------------------------------------- episode

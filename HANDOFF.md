@@ -62,6 +62,12 @@
 - 开发工具 `tools/shot_ui.py`：Playwright 无头截图三个标签页 + 走一遍搜索流程，
   用来肉眼验收界面。Chrome 自带的 `--headless --screenshot` 在这台机器上会挂住，
   用 Playwright（`PLAYWRIGHT_BROWSERS_PATH=D:/Apps/ms-playwright`）才稳。
+- **下载必须断点续传**：系统代理会在 ~2MB 处断流，`urllib` 有时静默留下半截文件，
+  转码时报 `partial file`。三个源统一走 `tools/http_download.py`：按 Content-Length
+  核对、用 `Range` 续传、没拿满就重试，绝不把坏文件当成功。工作台里单个下载失败
+  只记日志并继续，不再整批中断。
+- **搜索翻页**：Pixabay 3 页 ×50、Coverr 50×2、Pexels 4 页；第 2 页起请求失败时
+  保留已拿到的结果，不让整个搜索报 500。Pexels 打不开时返回「换代理节点」提示。
 - **素材来源/署名**：`tools/credits.py` 扫 `public/assets`，对照三源 manifest 生成
   `out/CREDITS.md` 和 `public/assets/credits.json`（MD5 → 来源）。`/api/library` 每条都带
   `credit` 字段，卡片底部显示「网站 · 作者 · 原页」。`GET /api/credits` 返回摘要 + markdown，
