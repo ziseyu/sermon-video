@@ -262,7 +262,7 @@ def write(items: list[dict], json_path: Path = ARCHIVE) -> Path:
 
 def mark_cloud(fsid: str, name: str = "", md5: str = "", size: int = 0,
                mtime: int = 0, uploaded: bool = False,
-               provider: str = "yike") -> dict | None:
+               provider: str = "yike", album: str = "", tid: str = "") -> dict | None:
     """上传成功 / 云盘事件：把某条素材标成「在这个云盘」。"""
     with _LOCK:
         payload = load()
@@ -277,6 +277,9 @@ def mark_cloud(fsid: str, name: str = "", md5: str = "", size: int = 0,
         entry["mtime"] = int(mtime or 0)
         entry["present"] = True
         entry["seen_at"] = _now()
+        if album:
+            entry["album"] = str(album)
+            entry["tid"] = str(tid or "")
         if uploaded:
             entry["uploaded_at"] = _now()
         if not hit.get("md5") and md5:

@@ -306,7 +306,7 @@ def upload_to_cloud(jid: str, rels: list[str], album: str, tid: str,
                     md5=item.get("md5") or local_md5,
                     size=item.get("size") or target.stat().st_size,
                     mtime=item.get("mtime") or 0,
-                    uploaded=True,
+                    uploaded=True, album=album, tid=tid,
                 )
                 if hit is None:
                     _rebuild_archive()
@@ -314,6 +314,7 @@ def upload_to_cloud(jid: str, rels: list[str], album: str, tid: str,
                         fsid, name=item.get("name") or target.name,
                         md5=item.get("md5") or local_md5, size=item.get("size") or 0,
                         mtime=item.get("mtime") or 0, uploaded=True,
+                        album=album, tid=tid,
                     )
             _log(jid, f"  云端已收：{item.get('name') or target.name}（fsid {fsid}）")
             _audit("上传云盘", f"{rel} → fsid {fsid}")
@@ -1355,6 +1356,8 @@ class Handler(BaseHTTPRequestHandler):
                             size=int(body.get("size") or 0),
                             mtime=int(body.get("mtime") or 0),
                             uploaded=True,
+                            album=str(body.get("album") or ""),
+                            tid=str(body.get("tid") or ""),
                         )
                     elif action == "delete":
                         matched = archive_mod.mark_cloud_deleted(str(body.get("fsid") or ""))

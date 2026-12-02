@@ -467,6 +467,7 @@ def upload_worker(job_id, path, album_id="", tid="", upload_name=None,
             notify_workbench({
                 "action": "upload", "fsid": item.get("fsid"), "name": item.get("name") or name,
                 "md5": item.get("md5") or content_md5, "size": size, "mtime": item.get("mtime") or 0,
+                "album": album_id, "tid": tid,
             })
             return
         upload_id = ticket.get("uploadid")
