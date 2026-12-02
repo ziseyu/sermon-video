@@ -4,7 +4,7 @@
 sermon-studio 素材工作台 —— 本地服务。
 
 只用 Python 标准库。职责：
-  · 搜素材（Pixabay API，不下载先看）
+  · 搜素材（Pixabay / Coverr API，不下载先看）
   · 批量下载选中素材
   · 浏览本地素材库（视频 + AI 生成图）
   · 提交 AI 出图任务到 Kaggle
@@ -38,6 +38,8 @@ OUT = ROOT / "out"
 PUBLIC = ROOT / "public"
 PIXABAY = PUBLIC / "assets" / "pixabay"
 PIXABAY_1080 = PIXABAY / "1080"
+COVERR = PUBLIC / "assets" / "coverr"
+COVERR_1080 = COVERR / "1080"
 AI_DIR = PUBLIC / "assets" / "ai"
 THUMBS = OUT / "thumbs"
 KERNEL_DIR = ROOT / "kaggle" / "imagegen"
@@ -47,6 +49,10 @@ try:
     import fetch_pixabay as pb  # noqa: E402
 except Exception:  # noqa: BLE001
     pb = None
+try:
+    import fetch_coverr as cr  # noqa: E402
+except Exception:  # noqa: BLE001
+    cr = None
 
 JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -158,12 +164,30 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "clip"
 
 
-def search_materials(q: str, min_dur: float, max_dur: float, target: float) -> list[dict]:
+def search_materials(
+    q: str,
+    min_dur: float,
+    max_dur: float,
+    target: float,
+    provider: str = "pixabay",
+) -> list[dict]:
+    if provider == "coverr":
+        if cr is None:
+            raise RuntimeError("tools/fetch_coverr.py 不可用")
+        key = cr.read_key()
+        opener = cr.make_opener(None)
+        candidates, _total = cr.search(
+            opener, key, q, min_dur, max_dur, target
+        )
+        return [cr.item_from_hit(hit) for _score, hit in candidates]
+
+    if provider != "pixabay":
+        raise RuntimeError("未知素材源")
     if pb is None:
         raise RuntimeError("tools/fetch_pixabay.py 不可用")
-    key = pb.load_key()
+    key = pb.read_key()
     opener = pb.make_opener(None)
-    candidates, total = pb.search(opener, key, q, min_dur, max_dur, target)
+    candidates, _total = pb.search(opener, key, q, min_dur, max_dur, target)
     out = []
     for _score, hit, variant in candidates:
         videos = hit.get("videos") or {}
@@ -174,6 +198,7 @@ def search_materials(q: str, min_dur: float, max_dur: float, target: float) -> l
         )
         out.append({
             "id": hit.get("id"),
+            "provider": "pixabay",
             "thumb": thumb,
             "pageURL": hit.get("pageURL"),
             "tags": hit.get("tags"),
@@ -187,27 +212,68 @@ def search_materials(q: str, min_dur: float, max_dur: float, target: float) -> l
     return out
 
 
+def source_status() -> dict:
+    def ready(module) -> bool:
+        check = getattr(module, "key_configured", None)
+        return bool(module is not None and check and check())
+
+    return {
+        "pixabay": {
+            "label": "Pixabay",
+            "configured": ready(pb),
+            "keyFile": "tools/pixabay_key.txt",
+            "env": "PIXABAY_KEY",
+            "docs": "https://pixabay.com/api/docs/",
+        },
+        "coverr": {
+            "label": "Coverr",
+            "configured": ready(cr),
+            "keyFile": "tools/coverr_key.txt",
+            "env": "COVERR_KEY",
+            "docs": "https://api.coverr.co/docs/",
+        },
+    }
+
+
 def fetch_thumb(url: str) -> Path:
-    """把 Pixabay 的缩略图搬到本地缓存 —— 浏览器不一定走代理，直接引 CDN 会白屏。"""
-    if not url.startswith("https://cdn.pixabay.com/"):
-        raise ValueError("只接受 pixabay CDN")
+    """把远程缩略图搬到本地缓存，浏览器有没有挂代理都能看到。"""
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in {
+        "cdn.pixabay.com", "storage.coverr.co",
+    }:
+        raise ValueError("只接受 Pixabay / Coverr 缩略图 CDN")
     THUMBS.mkdir(parents=True, exist_ok=True)
-    dest = THUMBS / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".jpg")
-    if dest.exists() and dest.stat().st_size > 1024:
-        return dest
-    opener = pb.make_opener(None)
+    digest = hashlib.sha1(url.encode()).hexdigest()[:20]
+    for suffix in (".jpg", ".png", ".webp"):
+        cached = THUMBS / (digest + suffix)
+        if cached.exists() and cached.stat().st_size > 1024:
+            return cached
+    opener = urllib.request.build_opener()
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with opener.open(req, timeout=40) as resp:
+        ctype = resp.headers.get_content_type()
+        suffix = {
+            "image/png": ".png",
+            "image/webp": ".webp",
+        }.get(ctype, ".jpg")
+        dest = THUMBS / (digest + suffix)
         dest.write_bytes(resp.read())
     return dest
 
 
-def download_items(jid: str, items: list[dict], query: str) -> None:
-    if pb is None:
-        raise RuntimeError("tools/fetch_pixabay.py 不可用")
-    PIXABAY.mkdir(parents=True, exist_ok=True)
-    opener = pb.make_opener(None)
-    manifest_path = PIXABAY / "manifest.json"
+def download_items(
+    jid: str,
+    items: list[dict],
+    query: str,
+    provider: str = "pixabay",
+) -> None:
+    module = pb if provider == "pixabay" else cr if provider == "coverr" else None
+    directory = PIXABAY if provider == "pixabay" else COVERR if provider == "coverr" else None
+    if module is None or directory is None:
+        raise RuntimeError("未知素材源")
+    directory.mkdir(parents=True, exist_ok=True)
+    opener = module.make_opener(None)
+    manifest_path = directory / "manifest.json"
     manifest = []
     if manifest_path.exists():
         try:
@@ -218,15 +284,26 @@ def download_items(jid: str, items: list[dict], query: str) -> None:
     slug = _slug(query)
 
     for i, it in enumerate(items, 1):
-        name = f"{slug}__{it['id']}.mp4"
-        dest = PIXABAY / name
+        media_id = re.sub(r"[^0-9A-Za-z_-]+", "", str(it.get("id") or "")) or "video"
+        name = f"{slug}__{media_id}.mp4"
+        dest = directory / name
         if name in known or dest.exists():
             _log(jid, f"[{i}/{len(items)}] 已存在 {name}")
             continue
-        _log(jid, f"[{i}/{len(items)}] 下载 {name}  {it.get('width')}x{it.get('height')}  {it.get('size_mb')}MB")
-        got = pb.download(opener, it["url"], dest)
+        size = (
+            f"{it.get('size_mb')}MB"
+            if it.get("size_mb") is not None
+            else "大小未知"
+        )
+        _log(
+            jid,
+            f"[{i}/{len(items)}] 下载 {name}  "
+            f"{it.get('width')}x{it.get('height')}  {size}",
+        )
+        got = module.download(opener, it["url"], dest)
         manifest.append({
-            "file": name, "query": query, "id": it["id"],
+            "file": name, "provider": provider, "query": query, "id": it["id"],
+            "title": it.get("title"),
             "pageURL": it.get("pageURL"), "user": it.get("user"),
             "tags": it.get("tags"), "duration": it.get("duration"),
             "width": it.get("width"), "height": it.get("height"), "bytes": got,
@@ -253,6 +330,7 @@ def library() -> dict:
     videos = []
     for d, rel in (
         (PIXABAY_1080, "assets/pixabay/1080"),
+        (COVERR_1080, "assets/coverr/1080"),
         (PUBLIC / "assets" / "backgrounds", "assets/backgrounds"),
     ):
         if not d.exists():
@@ -361,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",
-            ".png": "image/png", ".jpg": "image/jpeg",
+            ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
             ".mp4": "video/mp4", ".json": "application/json; charset=utf-8",
         }.get(path.suffix, "application/octet-stream")
         data = path.read_bytes()
@@ -408,13 +486,24 @@ class Handler(BaseHTTPRequestHandler):
                 q = (qs.get("q") or [""])[0].strip()
                 if not q:
                     return self._json({"error": "缺少关键词"}, 400)
-                items = search_materials(
-                    q,
-                    float((qs.get("min_dur") or ["5"])[0]),
-                    float((qs.get("max_dur") or ["30"])[0]),
-                    float((qs.get("target") or ["10"])[0]),
+                provider = (qs.get("provider") or ["pixabay"])[0].strip().lower()
+                if provider not in ("pixabay", "coverr"):
+                    return self._json({"error": "未知素材源"}, 400)
+                try:
+                    items = search_materials(
+                        q,
+                        float((qs.get("min_dur") or ["5"])[0]),
+                        float((qs.get("max_dur") or ["30"])[0]),
+                        float((qs.get("target") or ["10"])[0]),
+                        provider=provider,
+                    )
+                except (RuntimeError, ValueError) as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json(
+                    {"query": q, "provider": provider, "items": items}
                 )
-                return self._json({"query": q, "items": items})
+            if path == "/api/sources":
+                return self._json(source_status())
             if path == "/api/library":
                 return self._json(library())
             if path == "/api/episodes":
@@ -475,9 +564,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/download":
                 items = body.get("items") or []
                 query = body.get("query") or "clip"
+                provider = str(body.get("provider") or "pixabay").lower()
                 if not items:
                     return self._json({"error": "没有选中素材"}, 400)
-                jid = start_callable_job("download", lambda j: download_items(j, items, query))
+                if provider not in ("pixabay", "coverr"):
+                    return self._json({"error": "未知素材源"}, 400)
+                jid = start_callable_job(
+                    "download",
+                    lambda j: download_items(j, items, query, provider),
+                )
                 return self._json({"job": jid})
 
             if path == "/api/gen":

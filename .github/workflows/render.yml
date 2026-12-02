@@ -38,8 +38,10 @@ jobs:
       - name: 下载素材
         env:
           PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+          COVERR_KEY: ${{ secrets.COVERR_KEY }}
         run: |
           python3 tools/fetch_pixabay.py --episode "episodes/${{ inputs.episode }}.json" -n 2
+          python3 tools/fetch_coverr.py --episode "episodes/${{ inputs.episode }}.json" -n 2
           python3 tools/normalize_clips.py
 
       - name: 解析素材路径

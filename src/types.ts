@@ -1,8 +1,10 @@
 /** 场景背景：程序化 / 视频素材 / AI 出图 */
+export type MaterialProvider = 'pixabay' | 'coverr';
+
 export type Background =
   | {kind: 'ambient'}
-  | {kind: 'video'; src: string; query?: string}
-  | {kind: 'image'; src: string; query?: string};
+  | {kind: 'video'; src: string; query?: string; provider?: MaterialProvider}
+  | {kind: 'image'; src: string; query?: string; provider?: MaterialProvider};
 
 export type TitleSceneProps = {
   kind: 'title';

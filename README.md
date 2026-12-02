@@ -7,7 +7,7 @@
 - [x] `VerseSlide` 单页经文模板
 - [x] `SermonVideo` 多场景成片（标题页 + 经文页，交叉淡入转场）
 - [x] 三种背景：程序化 CSS / 视频素材 / 图片（Ken Burns）
-- [x] Pixabay 下载器（待填 key）
+- [x] Pixabay / Coverr 双素材源下载器（key 各自配置）
 - [ ] 配音（用户已有代码，待接入）
 - [ ] Kaggle FLUX/SDXL 补图
 - [ ] 竖屏 9:16
@@ -46,7 +46,7 @@ python studio.py all matthew5          # fetch + render
 轮询状态、用 curl 断点续传拉回成片到 `out/<name>.mp4`。
 
 > 依赖：`gh_token.txt`（经典 PAT，`repo` + `workflow`）和
-> `tools/pixabay_key.txt`。两者都已 gitignore。
+> `tools/pixabay_key.txt` / `tools/coverr_key.txt`。都已 gitignore。
 > 需要代理时默认走 `127.0.0.1:10808`，可用 `STUDIO_PROXY` 覆盖。
 
 ## 快速开始
@@ -88,7 +88,8 @@ npx remotion still SermonVideo out/check.png --frame=360
       "durationInFrames": 180,
       "background": {
         "kind": "video",
-        "src": "assets/pixabay/clouds_sky__123456.mp4",
+        "provider": "coverr",
+        "src": "assets/coverr/1080/clouds_sky__S1YbPl1NfI.mp4",
         "query": "clouds sky"
       }
     }
@@ -100,8 +101,15 @@ npx remotion still SermonVideo out/check.png --frame=360
 - 总时长 = 所有场景之和 −(场景数−1)×14（转场重叠）
 - `background.src` 相对于 `public/`，程序会自动 `staticFile()`
 - `background.query` 只是给下载器读的关键词，渲染时忽略
+- `background.provider` 可选 `pixabay` / `coverr`；省略时按 Pixabay 处理
+- 同一个 `query` 命中多个场景时，`resolve_assets.py` 会轮换取素材，避免整期重复
 
 ## 素材下载
+
+界面「找素材」页可以在 **Pixabay / Coverr** 之间切换；搜索、勾选、下载的流程相同。
+两个源都会自动转成 1080p 并写入各自的 manifest。
+
+### Pixabay
 
 ```bash
 # 把 key 写进 tools/pixabay_key.txt（一行，纯 key）
@@ -114,16 +122,44 @@ python tools/fetch_pixabay.py --episode episodes/demo_sermon.json -n 3
 python tools/fetch_pixabay.py "candle flame" --proxy http://127.0.0.1:10809
 ```
 
-中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
+### Coverr
 
-下载完**必须规整**（Pixabay 常给 4K，直接渲染又慢又容易 OOM）：
+Coverr 的免费 API key 需要向 `team@coverr.co` 申请，说明用途即可；官方文档：
+<https://api.coverr.co/docs/>。拿到 key 后写进 `tools/coverr_key.txt`
+（一行，纯 key），或设置环境变量 `COVERR_KEY`。
 
 ```bash
-python tools/normalize_clips.py
+# 直接给关键词，每个下 3 条
+python tools/fetch_coverr.py "clouds sky" "sunlight rays" -n 3
+
+# 只下载 episode 里 provider=coverr 的 query
+python tools/fetch_coverr.py --episode episodes/demo_sermon.json -n 3
+
+# 只看会下什么，不真下
+python tools/fetch_coverr.py "candle flame" --dry-run
+
+# 走代理
+python tools/fetch_coverr.py "ocean waves" --proxy http://127.0.0.1:10809
 ```
 
-统一转成 1920×1080 / 30fps / 无音轨 / faststart，输出到 `public/assets/pixabay/1080/`，
-episode JSON 里引用这个子目录。
+Coverr 搜索固定请求 16:9 横屏、`urls=true`，并只接受
+`https://storage.coverr.co/` 下的媒体地址。列表结果没有文件大小时界面会显示“大小未知”。
+
+中文意象 → 英文搜索词见 `tools/keywords_zh_en.json`。
+
+下载完**必须规整**（素材常给 4K，直接渲染又慢又容易 OOM）：
+
+```bash
+python tools/normalize_clips.py                 # 两个源都处理
+python tools/normalize_clips.py --provider coverr
+```
+
+统一转成 1920×1080 / 30fps / 无音轨 / faststart，分别输出到
+`public/assets/pixabay/1080/` 和 `public/assets/coverr/1080/`，
+episode JSON 里引用对应子目录。
+
+GitHub Actions 需要两个仓库 Secret：`PIXABAY_KEY`、`COVERR_KEY`。
+没有 Coverr 场景时可以不配 `COVERR_KEY`，下载步骤会自动跳过。
 
 ## 目录
 
@@ -146,8 +182,9 @@ episodes/                  每期内容 JSON
 public/
   fonts/                   宋体 / 微软雅黑
   assets/pixabay/          下载的素材
+  assets/coverr/           Coverr 下载的素材
   assets/backgrounds/      其他背景
-tools/                     Pixabay 下载器 + 关键词表
+tools/                     Pixabay / Coverr 下载器 + 关键词表
 out/                       渲染产物
 ```
 

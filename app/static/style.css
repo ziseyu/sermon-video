@@ -101,15 +101,19 @@ main { flex: 1; min-height: 0; position: relative; }
 .filters {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
   color: var(--muted);
   font-size: 12px;
   margin-bottom: 18px;
 }
 
+.filters label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filters select { padding: 4px 8px; font-size: 12px; }
 .filters input[type="number"] { width: 62px; padding: 4px 8px; }
 
 .hint { color: var(--muted); font-size: 12px; }
+.hint.warn { color: var(--err); }
 
 .lede {
   color: var(--muted);

@@ -50,7 +50,7 @@ UA = "sermon-video-fetcher/1.0"
 # ---------------------------------------------------------------- key / http
 
 
-def load_key() -> str:
+def read_key() -> str:
     key = (__import__("os").environ.get("PIXABAY_KEY") or "").strip()
     if key:
         return key
@@ -59,11 +59,30 @@ def load_key() -> str:
             line = line.strip()
             if line and not line.startswith("#"):
                 return line
-    sys.exit(
+    raise RuntimeError(
         "缺少 Pixabay API key。\n"
         f"  · 登录 https://pixabay.com/api/docs/ 复制 key\n"
         f"  · 写入 {KEY_FILE}（一行，纯 key）\n"
         "  · 或设置环境变量 PIXABAY_KEY"
+    )
+
+
+def load_key() -> str:
+    try:
+        return read_key()
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+
+
+def key_configured() -> bool:
+    key = (__import__("os").environ.get("PIXABAY_KEY") or "").strip()
+    if key:
+        return True
+    if not KEY_FILE.exists():
+        return False
+    return any(
+        line.strip() and not line.strip().startswith("#")
+        for line in KEY_FILE.read_text(encoding="utf-8").splitlines()
     )
 
 
@@ -186,6 +205,9 @@ def queries_from_episode(path: Path) -> list[str]:
     out: list[str] = []
     for scene in data.get("scenes", []):
         bg = scene.get("background") or {}
+        provider = str(bg.get("provider") or "").strip().lower()
+        if provider and provider != "pixabay":
+            continue
         q = bg.get("query")
         if q and q not in out:
             out.append(q)
@@ -212,6 +234,9 @@ def main() -> None:
         queries += [q for q in queries_from_episode(args.episode) if q not in queries]
 
     if not queries:
+        if args.episode:
+            print("没有未标注或 provider=pixabay 的 background.query，跳过 Pixabay。")
+            return
         ap.error("没有关键词：给位置参数，或用 --episode 指定 JSON")
 
     key = load_key()

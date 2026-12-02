@@ -1,4 +1,6 @@
 const state = {
+  provider: 'pixabay',
+  sources: {},
   results: [],
   selected: new Map(),
   library: { videos: [], images: [] },
@@ -12,6 +14,8 @@ const state = {
 };
 
 const $ = (s) => document.querySelector(s);
+const PROVIDER_NAMES = { pixabay: 'Pixabay', coverr: 'Coverr' };
+const providerName = (p) => PROVIDER_NAMES[p] || p || '素材源';
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -35,6 +39,46 @@ function toast(msg) {
   t.classList.add('show');
   clearTimeout(t._t);
   t._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ---------------------------------------------------------------- 素材源
+
+async function loadSources(reset = false) {
+  try {
+    state.sources = await api('/api/sources');
+  } catch (e) {
+    console.warn('读取素材源状态失败', e);
+    state.sources = {};
+  }
+  updateSourceUI(reset);
+}
+
+function updateSourceUI(reset = false) {
+  const select = $('#source');
+  select.value = state.provider;
+
+  const hint = $('#source-hint');
+  const info = state.sources?.[state.provider];
+  const name = providerName(state.provider);
+  const missing = info && info.configured === false;
+  hint.classList.toggle('warn', Boolean(missing));
+  if (missing) {
+    hint.textContent = `${name} API key 未配置 · 填 ${info.keyFile} 或设 ${info.env}`;
+  } else if (state.provider === 'coverr') {
+    hint.textContent = info?.configured
+      ? 'Coverr 免费视频 · 横屏 · API key 已配置'
+      : 'Coverr 免费视频 · 横屏 · 需 API key';
+  } else {
+    hint.textContent = 'Pixabay 免费视频 · 只取 1920 以上横屏';
+  }
+
+  if (reset) {
+    state.results = [];
+    state.selected.clear();
+    renderResults();
+    updateSelBar();
+    $('#search-count').textContent = '';
+  }
 }
 
 // ---------------------------------------------------------------- 标签页
@@ -63,6 +107,7 @@ document.querySelectorAll('.tab-btn').forEach((b) => {
 async function doSearch() {
   const q = $('#q').value.trim();
   if (!q) return toast('先输入英文关键词');
+  const provider = state.provider;
   const btn = $('#btn-search');
   btn.disabled = true;
   btn.textContent = '搜索中…';
@@ -70,13 +115,15 @@ async function doSearch() {
     const minDur = $('#min-dur').value || 5;
     const maxDur = $('#max-dur').value || 30;
     const data = await api(
-      `/api/search?q=${encodeURIComponent(q)}&min_dur=${minDur}&max_dur=${maxDur}`
+      `/api/search?q=${encodeURIComponent(q)}&min_dur=${minDur}&max_dur=${maxDur}` +
+        `&provider=${encodeURIComponent(provider)}`
     );
     state.results = data.items || [];
     state.selected.clear();
     renderResults();
     updateSelBar();
-    $('#search-count').textContent = `找到 ${state.results.length} 条（Pixabay）`;
+    const got = data.provider || provider;
+    $('#search-count').textContent = `找到 ${state.results.length} 条（${providerName(got)}）`;
   } catch (e) {
     toast('搜索失败：' + e.message);
   } finally {
@@ -104,13 +151,24 @@ function renderResults() {
     card.appendChild(img);
 
     card.appendChild(el('div', 'check', '✓'));
-    if (it.duration) card.appendChild(el('div', 'badge', it.duration + 's'));
+    if (it.duration) {
+      card.appendChild(el('div', 'badge', Math.round(Number(it.duration)) + 's'));
+    }
 
     const meta = el('div', 'meta');
-    meta.appendChild(el('div', 'title', (it.tags || '').split(',').slice(0, 3).join(', ') || '未命名'));
-    meta.appendChild(
-      el('div', '', `${it.width}×${it.height} · ${it.size_mb}MB · ${it.user || ''}`)
-    );
+    const tags = Array.isArray(it.tags)
+      ? it.tags
+      : String(it.tags || '').split(',').map((s) => s.trim()).filter(Boolean);
+    meta.appendChild(el('div', 'title', it.title || tags.slice(0, 3).join(', ') || '未命名'));
+    const bits = [];
+    if (it.width && it.height) bits.push(`${it.width}×${it.height}`);
+    if (it.size_mb != null) bits.push(`${it.size_mb}MB`);
+    const sourceName = providerName(it.provider || state.provider);
+    if (it.user && String(it.user).toLowerCase() !== sourceName.toLowerCase()) {
+      bits.push(it.user);
+    }
+    bits.push(sourceName);
+    meta.appendChild(el('div', '', bits.join(' · ')));
     card.appendChild(meta);
 
     card.onclick = () => {
@@ -137,7 +195,7 @@ async function downloadSelected() {
   try {
     const res = await api('/api/download', {
       method: 'POST',
-      body: JSON.stringify({ items, query }),
+      body: JSON.stringify({ items, query, provider: state.provider }),
     });
     switchTab('jobs');
     watchJob(res.job, '下载素材');
@@ -501,7 +559,13 @@ function renderScene(scene, i) {
   picker.onchange = () => {
     const v = picker.value;
     if (v === '__ambient') scene.background = { kind: 'ambient' };
-    else if (v === '__query') scene.background = { kind: 'video', query: 'clouds sky' };
+    else if (v === '__query') {
+      scene.background = {
+        kind: 'video',
+        query: 'clouds sky',
+        provider: state.provider,
+      };
+    }
     else {
       const [kind, rel] = v.split('|');
       scene.background = { kind: kind === 'i' ? 'image' : 'video', src: rel };
@@ -528,7 +592,8 @@ function renderScene(scene, i) {
     vd.onmouseleave = () => { vd.pause(); vd.currentTime = 0; };
     prev.appendChild(vd);
   } else if (cur.query) {
-    prev.appendChild(el('div', 'swatch query', '关键词：' + cur.query));
+    prev.appendChild(el('div', 'swatch query',
+      `关键词（${providerName(cur.provider || 'pixabay')}）：${cur.query}`));
   } else {
     prev.appendChild(el('div', 'swatch ambient', '程序化光晕'));
   }
@@ -538,6 +603,19 @@ function renderScene(scene, i) {
   card.appendChild(prevRow);
 
   if (scene.background?.kind !== 'ambient' && scene.background?.query !== undefined) {
+    const prov = el('select');
+    for (const p of ['pixabay', 'coverr']) {
+      const o = el('option', '', providerName(p));
+      o.value = p;
+      if ((scene.background.provider || 'pixabay') === p) o.selected = true;
+      prov.appendChild(o);
+    }
+    prov.onchange = () => {
+      scene.background.provider = prov.value;
+      markDirty();
+      renderCompose();
+    };
+    field('素材源', prov);
     field(
       '关键词',
       textInput(scene.background.query, (v) => (scene.background.query = v))
@@ -617,6 +695,11 @@ async function runStudio(action, where) {
 
 $('#btn-search').onclick = doSearch;
 $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+$('#source').onchange = async (e) => {
+  state.provider = e.target.value;
+  updateSourceUI(true);
+  await loadSources(false);
+};
 $('#btn-download').onclick = downloadSelected;
 $('#btn-gen').onclick = submitGen;
 $('#btn-new-episode').onclick = newEpisode;
@@ -627,7 +710,7 @@ $('#btn-render-local').onclick = () => runStudio('render', 'local');
 $('#btn-clear-log').onclick = () => { $('#log').textContent = ''; state.lastLogLen = 0; };
 
 (async function init() {
-  await loadLibrary();
+  await Promise.all([loadLibrary(), loadSources(false)]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();

@@ -42,14 +42,14 @@
 
 | 标签 | 干什么 | 后端接口 |
 |---|---|---|
-| ① 找素材 | 输英文关键词搜 Pixabay → 缩略图墙 → 勾选 → 批量下载并自动转 1080p | `GET /api/search`、`POST /api/download` |
+| ① 找素材 | 输英文关键词搜 Pixabay / Coverr → 缩略图墙 → 勾选 → 批量下载并自动转 1080p | `GET /api/search`、`GET /api/sources`、`POST /api/download` |
 | ② 生成图片 | 一行一条画面描述 → 推 Kaggle SDXL 出图 → 自动落到 `public/assets/ai/` | `POST /api/gen` |
 | ③ 合成视频 | 选/新建一期，卡片式编辑镜头，每个镜头有**背景缩略图**，可选素材库任一视频/AI 图 | `PUT /api/episode/<名>` |
 | 任务 | 轮询作业输出，实时日志 | `GET /api/job/<id>` |
 
 关键实现点：
 
-- **缩略图必须走本地代理**：`GET /thumb?u=<cdn.pixabay.com 地址>`，服务端下载后缓存在
+- **缩略图必须走本地代理**：`GET /thumb?u=<Pixabay / Coverr CDN 地址>`，服务端下载后缓存在
   `out/thumbs/`（sha1 命名）。直接让浏览器引 CDN，在本机梯子没开时整面墙全是黑的。
 - **媒体路由 `/media/<public 下的相对路径>`**，例如 `/media/assets/ai/ai_000.png`。
   episode JSON 里的 `src` 仍然是相对 `public/` 的路径（Remotion `staticFile()` 要这个），
@@ -102,6 +102,7 @@
 | 单页经文视频（程序化背景） | ✅ 15 秒 1080p 跑通 |
 | 多场景成片（标题页 + 经文页 + 淡入转场） | ✅ 19.6 秒 1080p，GitHub 渲染成功 |
 | Pixabay 真素材当背景 | ✅ 3 个关键词 6 条素材 |
+| Coverr API 接入 | ✅ 后端 / 界面 / CI / 双源解析；未用真实 key 跑联网下载 |
 | `github.com/ziseyu/sermon-video` 自动渲染 | ✅ 5 分 25 秒出片，产物 9.3MB |
 | Kaggle SDXL 出图 | ✅ 10 张 1216×704 |
 
@@ -126,9 +127,11 @@ episodes/                  每期内容 JSON（--props 传入）
 public/
   fonts/                   宋体/微软雅黑（**不进仓库**）
   assets/pixabay/          Pixabay 素材（**不进仓库**，CI 每次现拉）
+  assets/coverr/           Coverr 素材（**不进仓库**，CI 每次现拉）
   assets/backgrounds/      自己的背景（bg_test.mp4 在仓库里）
 tools/
   fetch_pixabay.py         Pixabay 下载器（限速 / manifest / --episode）
+  fetch_coverr.py          Coverr 下载器（x-api-key / manifest / --episode）
   normalize_clips.py       素材统一转 1920x1080 / 30fps / 无音轨 / faststart
   resolve_assets.py        query → 实际文件（同 query 轮换），可注入 videoRenderer
   keywords_zh_en.json      中文意象 → 英文搜索词
@@ -150,8 +153,8 @@ gh run watch            # 或 gh run list
 gh run download <id> -n xxx -D out && unzip ...
 ```
 
-CI 内部依次做：装思源宋体/Chromium 依赖 → `fetch_pixabay.py` → `normalize_clips.py`
-→ `resolve_assets.py --renderer offthread` → `npm ci` → `remotion browser ensure`
+CI 内部依次做：装思源宋体/Chromium 依赖 → `fetch_pixabay.py` → `fetch_coverr.py`
+→ `normalize_clips.py` → `resolve_assets.py --renderer offthread` → `npm ci` → `remotion browser ensure`
 → `remotion render` → 上传 artifact。
 
 ## episode JSON 格式
@@ -181,6 +184,7 @@ CI 内部依次做：装思源宋体/Chromium 依赖 → `fetch_pixabay.py` → 
 |---|---|---|
 | GitHub | `gh_token.txt`（已 gitignore） | **经典 PAT**，需 `repo` + `workflow`。用 `GH_TOKEN` 环境变量传给 gh |
 | Pixabay | `tools/pixabay_key.txt`（已 gitignore） | 同时已设为仓库 Secret `PIXABAY_KEY` |
+| Coverr | `tools/coverr_key.txt`（已 gitignore） | 向 `team@coverr.co` 申请；设仓库 Secret `COVERR_KEY` |
 | Kaggle | `~/.kaggle/kaggle.json` | CLI 已可用；kernel slug 是 **`selieyi/sermon-imagegen`** |
 
 > GitHub 仓库是**公开**的，为了 4 核 16G + 无限 Actions 分钟。

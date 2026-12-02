@@ -4,6 +4,7 @@ out/
 
 # 密钥：绝对不能提交
 tools/pixabay_key.txt
+tools/coverr_key.txt
 
 # 字体：宋体是微软/中易字体，公开仓库不能再分发
 # Linux 上用 apt 装的 fonts-noto-cjk 代替
@@ -13,6 +14,7 @@ public/fonts/*.ttf
 # 素材：Pixabay 许可允许用，但不允许原样再分发，
 # 所以不进仓库，由 CI 每次现拉
 public/assets/pixabay/**
+public/assets/coverr/**
 
 # 本地临时 token（用完删）
 gh_token.txt

@@ -6,7 +6,7 @@ sermon-studio —— 圣经讲道视频的统一入口。
 它不是新功能，只是把已经验证过的几段串起来：
 
     studio.py new      生成一期 episode JSON 骨架
-    studio.py fetch    拉 Pixabay 素材并转码
+    studio.py fetch    拉 Pixabay / Coverr 素材并转码
     studio.py gen      Kaggle 出图
     studio.py render   渲染（默认交给 GitHub Actions）
     studio.py status   看渲染任务 / Kaggle 状态
@@ -162,9 +162,11 @@ def cmd_new(args: argparse.Namespace) -> None:
 
 def cmd_fetch(args: argparse.Namespace) -> None:
     ep = episode_path(args.episode)
-    print(f"\n[1/2] 下载素材 → {ep.name}")
+    print(f"\n[1/3] 下载 Pixabay 素材 → {ep.name}")
     run([sys.executable, "tools/fetch_pixabay.py", "--episode", str(ep), "-n", str(args.count)])
-    print("\n[2/2] 转码 1080p")
+    print(f"\n[2/3] 下载 Coverr 素材 → {ep.name}")
+    run([sys.executable, "tools/fetch_coverr.py", "--episode", str(ep), "-n", str(args.count)])
+    print("\n[3/3] 转码 1080p")
     run([sys.executable, "tools/normalize_clips.py"])
 
 
