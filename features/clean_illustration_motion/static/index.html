@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>插画动效成片</title>
+  <link rel="stylesheet" href="/illustrated/static/style.css">
+</head>
+<body>
+  <header>
+    <a class="back" href="/">← 讲道工作台</a>
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <h1>插画动效成片</h1>
+        <p>统一风格插画 · 克制镜头运动 · 文字节奏动画</p>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <span class="format-chip">1920×1080 · 30fps · 无音轨</span>
+    <span id="job-pill" class="pill">空闲</span>
+  </header>
+
+  <div class="workspace">
+    <aside class="input-panel">
+      <div class="panel-head">
+        <span>故事原稿</span>
+        <button id="btn-sample" class="link-button" type="button">载入示例</button>
+      </div>
+
+      <label class="field">
+        <span>标题</span>
+        <input id="story-title" maxlength="80" placeholder="例如：灯下的小路">
+      </label>
+
+      <label class="field">
+        <span>故事文本</span>
+        <textarea id="story-text" spellcheck="false" placeholder="写下一个适合插画叙事的故事。"></textarea>
+      </label>
+
+      <div class="two-col">
+        <label class="field">
+          <span>插画风格</span>
+          <select id="story-style">
+            <option value="editorial">编辑插画</option>
+            <option value="papercut">纸雕层次</option>
+            <option value="minimal">极简线面</option>
+            <option value="gouache">现代水粉</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>色彩方案</span>
+          <select id="story-palette">
+            <option value="dawn">晨光陶土</option>
+            <option value="sage">鼠尾草</option>
+            <option value="sky">晴空蓝</option>
+            <option value="clay">陶土红</option>
+          </select>
+        </label>
+      </div>
+      <div id="palette-preview" class="palette-preview"></div>
+
+      <div class="two-col">
+        <label class="field">
+          <span>分镜数</span>
+          <input id="scene-count" type="number" min="3" max="10" value="5">
+        </label>
+        <label class="field">
+          <span>故事标识</span>
+          <input id="story-slug" maxlength="48" placeholder="留空自动生成">
+        </label>
+      </div>
+
+      <div class="primary-actions">
+        <button id="btn-plan" class="primary" type="button">拆分为分镜</button>
+        <button id="btn-save" type="button">保存</button>
+      </div>
+      <p class="hint">先统一插画提示词，再用独立 Kaggle kernel 出图，最后交给 Remotion 做动效。</p>
+
+      <div class="divider"></div>
+      <div class="panel-head">
+        <span>已有项目</span>
+        <button id="btn-refresh" class="link-button" type="button">刷新</button>
+      </div>
+      <div id="story-list" class="story-list"></div>
+    </aside>
+
+    <main class="board-panel">
+      <div class="board-head">
+        <div class="board-title-wrap">
+          <div id="board-kicker" class="kicker">ILLUSTRATED STORY</div>
+          <h2 id="board-title">先写一个故事，再生成统一风格插画</h2>
+        </div>
+        <div class="board-meta">
+          <span id="scene-total">0 幕</span>
+          <span id="duration-total">0.0 秒</span>
+          <span id="image-total">0 / 0 张插画</span>
+        </div>
+      </div>
+
+      <div class="board-actions">
+        <button id="btn-generate" class="primary" type="button">生成插画</button>
+        <button id="btn-sync" type="button">重新连接图片</button>
+        <button id="btn-preview" type="button">预览静帧</button>
+        <button id="btn-render" type="button">渲染动效视频</button>
+        <span class="spacer"></span>
+        <a id="preview-link" class="ghost-link hidden" target="_blank">查看静帧 ↗</a>
+        <a id="video-link" class="ghost-link hidden" target="_blank">播放成片 ↗</a>
+      </div>
+
+      <div id="storyboard" class="storyboard">
+        <div class="empty-board">
+          <div class="empty-mark">
+            <span></span><span></span><span></span>
+          </div>
+          <p>写一个故事，点击「拆分为分镜」。</p>
+          <p>生成插画后，镜头、文字和节奏会在这里成片。</p>
+        </div>
+      </div>
+
+      <section class="log-box">
+        <div class="log-head">
+          <span>运行日志</span>
+          <span class="spacer"></span>
+          <button id="btn-clear-log" class="link-button" type="button">清空</button>
+        </div>
+        <pre id="log"></pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/illustrated/static/app.js"></script>
+</body>
+</html>

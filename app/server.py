@@ -53,6 +53,27 @@ JOBS_LOCK = threading.Lock()
 MAX_LINES = 1500
 
 
+# ------------------------------------------------------------------ 功能路由
+
+
+def _story_router():
+    root = str(ROOT)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from features.story_to_handdrawn import router
+
+    return router
+
+
+def _illustrated_router():
+    root = str(ROOT)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from features.clean_illustration_motion import router
+
+    return router
+
+
 # ------------------------------------------------------------------ 任务
 
 
@@ -357,6 +378,16 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
         try:
+            if path == "/story" or path.startswith("/story/") or path.startswith("/api/story"):
+                if _story_router().handle_get(self, path):
+                    return
+            if (
+                path == "/illustrated"
+                or path.startswith("/illustrated/")
+                or path.startswith("/api/illustrated")
+            ):
+                if _illustrated_router().handle_get(self, path):
+                    return
             if path in ("/", "/index.html"):
                 return self._file(STATIC / "index.html")
             if path.startswith("/static/"):
@@ -411,6 +442,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         try:
+            if path.startswith("/api/story"):
+                if _story_router().handle_put(self, path, self._body()):
+                    return
+            if path.startswith("/api/illustrated"):
+                if _illustrated_router().handle_put(self, path, self._body()):
+                    return
             if path.startswith("/api/episode/"):
                 name = safe_name(path[len("/api/episode/"):])
                 data = self._body()
@@ -426,6 +463,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             body = self._body()
+
+            if path.startswith("/api/story"):
+                if _story_router().handle_post(self, path, body):
+                    return
+
+            if path.startswith("/api/illustrated"):
+                if _illustrated_router().handle_post(self, path, body):
+                    return
 
             if path == "/api/download":
                 items = body.get("items") or []

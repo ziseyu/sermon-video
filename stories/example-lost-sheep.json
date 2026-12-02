@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "slug": "example-lost-sheep",
+  "title": "归途",
+  "subtitle": "水墨淡彩 · 6 幕",
+  "style": "inkwash",
+  "paperTone": "cream",
+  "text": "天刚亮，牧人像往常一样清点羊群，却发现少了一只。\n他留下九十九只羊，独自沿着溪谷往回寻找。\n风穿过橄榄树，远处的山脊被晨光一点点照亮。他一边走，一边呼唤那只走失的小羊。\n他越过碎石坡，拨开带刺的灌木。终于，在山谷最深的阴影里，听见了一声微弱的回应。\n小羊的腿受了伤，蜷缩在岩石旁。牧人没有责备，只把外衣脱下来裹住它，轻轻抱在怀里。\n回家的路很长，但他的脚步很稳。夕阳落在肩头，九十九只羊还在远处安静地等候。",
+  "scenes": [
+    {
+      "id": "scene_001",
+      "caption": "天刚亮，牧人像往常一样清点羊群，却发现少了一只。",
+      "narration": "天刚亮，牧人像往常一样清点羊群，却发现少了一只。",
+      "visualPrompt": "Story beat 1: 天刚亮，牧人像往常一样清点羊群，却发现少了一只。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 120,
+      "image": null
+    },
+    {
+      "id": "scene_002",
+      "caption": "他留下九十九只羊，独自沿着溪谷往回寻找。",
+      "narration": "他留下九十九只羊，独自沿着溪谷往回寻找。",
+      "visualPrompt": "Story beat 2: 他留下九十九只羊，独自沿着溪谷往回寻找。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 120,
+      "image": null
+    },
+    {
+      "id": "scene_003",
+      "caption": "风穿过橄榄树，远处的山脊被晨光一点点照亮。他一边走，一边呼唤那只走失的小羊。",
+      "narration": "风穿过橄榄树，远处的山脊被晨光一点点照亮。他一边走，一边呼唤那只走失的小羊。",
+      "visualPrompt": "Story beat 3: 风穿过橄榄树，远处的山脊被晨光一点点照亮。他一边走，一边呼唤那只走失的小羊。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 165,
+      "image": null
+    },
+    {
+      "id": "scene_004",
+      "caption": "他越过碎石坡，拨开带刺的灌木。终于，在山谷最深的阴影里，听见了一声微弱的回应。",
+      "narration": "他越过碎石坡，拨开带刺的灌木。终于，在山谷最深的阴影里，听见了一声微弱的回应。",
+      "visualPrompt": "Story beat 4: 他越过碎石坡，拨开带刺的灌木。终于，在山谷最深的阴影里，听见了一声微弱的回应。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 165,
+      "image": null
+    },
+    {
+      "id": "scene_005",
+      "caption": "小羊的腿受了伤，蜷缩在岩石旁。牧人没有责备，只把外衣脱下来裹住它，轻轻抱在怀里。",
+      "narration": "小羊的腿受了伤，蜷缩在岩石旁。牧人没有责备，只把外衣脱下来裹住它，轻轻抱在怀里。",
+      "visualPrompt": "Story beat 5: 小羊的腿受了伤，蜷缩在岩石旁。牧人没有责备，只把外衣脱下来裹住它，轻轻抱在怀里。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 165,
+      "image": null
+    },
+    {
+      "id": "scene_006",
+      "caption": "回家的路很长，但他的脚步很稳。夕阳落在肩头，九十九只羊还在远处安静地等候。",
+      "narration": "回家的路很长，但他的脚步很稳。夕阳落在肩头，九十九只羊还在远处安静地等候。",
+      "visualPrompt": "Story beat 6: 回家的路很长，但他的脚步很稳。夕阳落在肩头，九十九只羊还在远处安静地等候。. hand-drawn ink wash storybook illustration, loose brush lines, visible rice-paper grain, muted sepia and indigo palette, delicate watercolor washes, cinematic composition. Wide 16:9 composition with breathing room for subtitles, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 150,
+      "image": null
+    }
+  ],
+  "createdAt": "2026-12-01T18:36:41+00:00",
+  "updatedAt": "2026-12-01T18:55:54+00:00"
+}

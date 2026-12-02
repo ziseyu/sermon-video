@@ -23,3 +23,5 @@ kaggle_out*/
 __pycache__/
 *.pyc
 public/assets/ai/**
+public/assets/story/**
+public/assets/illustrated/**

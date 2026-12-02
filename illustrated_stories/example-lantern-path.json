@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "slug": "example-lantern-path",
+  "title": "灯下的小路",
+  "subtitle": "编辑插画 · 晨光陶土 · 4 幕",
+  "style": "editorial",
+  "palette": "dawn",
+  "sourceText": "山脚下有一间小屋，夜里总亮着一盏灯。\n屋里住着一位老人。每天傍晚，他都会把灯提到路口，放在那块最高的石头上。\n有人问他为什么这样做。老人说，总有人会在黑暗里找不到回家的路，灯要有人替他点着。\n很多年后，老人不在了，那盏灯却还亮着。路过的人会停下来，替它添一点油，再把它放回原处。\n夜里的风从树林间穿过，灯光落成一条安静的小路。远远看见它的人，就知道自己快到家了。",
+  "scenes": [
+    {
+      "id": "scene_001",
+      "kicker": "SCENE 01",
+      "headline": "山脚下有一间小屋",
+      "body": "山脚下有一间小屋，夜里总亮着一盏灯。屋里住着一位老人。每天傍晚，他都会把灯提到路口，放在那块最高的石头上。",
+      "narration": "山脚下有一间小屋，夜里总亮着一盏灯。屋里住着一位老人。每天傍晚，他都会把灯提到路口，放在那块最高的石头上。",
+      "visualPrompt": "Story beat 1: 山脚下有一间小屋，夜里总亮着一盏灯。屋里住着一位老人。每天傍晚，他都会把灯提到路口，放在那块最高的石头上。. clean contemporary editorial illustration, sophisticated flat shapes, restrained geometric detail, soft paper grain, subtle shadows, generous negative space, consistent visual language. Color palette: warm ivory background, terracotta, muted coral, deep navy, soft ochre highlights. One wide 16:9 editorial scene, clear focal point, generous calm negative space, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 225,
+      "motion": "push-in",
+      "accent": "#C96F52",
+      "image": null
+    },
+    {
+      "id": "scene_002",
+      "kicker": "SCENE 02",
+      "headline": "有人问他为什么这样做",
+      "body": "有人问他为什么这样做。老人说，总有人会在黑暗里找不到回家的路，灯要有人替他点着。",
+      "narration": "有人问他为什么这样做。老人说，总有人会在黑暗里找不到回家的路，灯要有人替他点着。",
+      "visualPrompt": "Story beat 2: 有人问他为什么这样做。老人说，总有人会在黑暗里找不到回家的路，灯要有人替他点着。. clean contemporary editorial illustration, sophisticated flat shapes, restrained geometric detail, soft paper grain, subtle shadows, generous negative space, consistent visual language. Color palette: warm ivory background, terracotta, muted coral, deep navy, soft ochre highlights. One wide 16:9 editorial scene, clear focal point, generous calm negative space, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 195,
+      "motion": "pan-left",
+      "accent": "#C96F52",
+      "image": null
+    },
+    {
+      "id": "scene_003",
+      "kicker": "SCENE 03",
+      "headline": "很多年后",
+      "body": "很多年后，老人不在了，那盏灯却还亮着。路过的人会停下来，替它添一点油，再把它放回原处。",
+      "narration": "很多年后，老人不在了，那盏灯却还亮着。路过的人会停下来，替它添一点油，再把它放回原处。",
+      "visualPrompt": "Story beat 3: 很多年后，老人不在了，那盏灯却还亮着。路过的人会停下来，替它添一点油，再把它放回原处。. clean contemporary editorial illustration, sophisticated flat shapes, restrained geometric detail, soft paper grain, subtle shadows, generous negative space, consistent visual language. Color palette: warm ivory background, terracotta, muted coral, deep navy, soft ochre highlights. One wide 16:9 editorial scene, clear focal point, generous calm negative space, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 210,
+      "motion": "pan-right",
+      "accent": "#C96F52",
+      "image": null
+    },
+    {
+      "id": "scene_004",
+      "kicker": "SCENE 04",
+      "headline": "夜里的风从树林间穿过",
+      "body": "夜里的风从树林间穿过，灯光落成一条安静的小路。远远看见它的人，就知道自己快到家了。",
+      "narration": "夜里的风从树林间穿过，灯光落成一条安静的小路。远远看见它的人，就知道自己快到家了。",
+      "visualPrompt": "Story beat 4: 夜里的风从树林间穿过，灯光落成一条安静的小路。远远看见它的人，就知道自己快到家了。. clean contemporary editorial illustration, sophisticated flat shapes, restrained geometric detail, soft paper grain, subtle shadows, generous negative space, consistent visual language. Color palette: warm ivory background, terracotta, muted coral, deep navy, soft ochre highlights. One wide 16:9 editorial scene, clear focal point, generous calm negative space, no typography, no letters, no watermark, no logo.",
+      "durationInFrames": 195,
+      "motion": "tilt-up",
+      "accent": "#C96F52",
+      "image": null
+    }
+  ],
+  "createdAt": "2026-12-01T19:42:48+00:00",
+  "updatedAt": "2026-12-01T19:42:48+00:00"
+}

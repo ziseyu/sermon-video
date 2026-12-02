@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>故事 · 手绘成片</title>
+  <link rel="stylesheet" href="/story/static/story.css">
+</head>
+<body>
+  <header>
+    <a class="back" href="/">← 讲道工作台</a>
+    <div class="brand">
+      <span class="brand-mark">✎</span>
+      <div>
+        <h1>故事 · 手绘成片</h1>
+        <p>把文字拆成画面，把画面连成一部纸上的电影</p>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <span id="job-pill" class="pill">空闲</span>
+  </header>
+
+  <div class="workspace">
+    <aside class="writing-panel">
+      <div class="panel-title">
+        <span>故事原稿</span>
+        <button id="btn-sample" class="link-button" type="button">载入示例</button>
+      </div>
+
+      <label class="field">
+        <span>故事标题</span>
+        <input id="story-title" maxlength="80" placeholder="例如：归途">
+      </label>
+
+      <label class="field">
+        <span>故事文本</span>
+        <textarea id="story-text" spellcheck="false" placeholder="写下一个故事。可以是一段寓言、一个人物片段，或一次讲道的叙事开场。"></textarea>
+      </label>
+
+      <div class="two-col">
+        <label class="field">
+          <span>画面风格</span>
+          <select id="story-style">
+            <option value="inkwash">水墨淡彩</option>
+            <option value="pencil">铅笔素描</option>
+            <option value="watercolor">水彩绘本</option>
+            <option value="crayon">蜡笔童话</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>纸张</span>
+          <select id="paper-tone">
+            <option value="cream">米白</option>
+            <option value="white">纯白</option>
+            <option value="kraft">牛皮纸</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="two-col">
+        <label class="field">
+          <span>分镜数</span>
+          <input id="scene-count" type="number" min="3" max="12" value="6">
+        </label>
+        <label class="field">
+          <span>故事标识</span>
+          <input id="story-slug" maxlength="48" placeholder="留空自动生成">
+        </label>
+      </div>
+
+      <div class="primary-actions">
+        <button id="btn-plan" class="primary" type="button">拆分为分镜</button>
+        <button id="btn-save" type="button">保存</button>
+      </div>
+      <p class="hint">拆分不需要联网。画面提示词会自动生成，之后可以逐幕改写。</p>
+
+      <div class="divider"></div>
+
+      <div class="panel-title">
+        <span>已有故事</span>
+        <button id="btn-refresh" class="link-button" type="button">刷新</button>
+      </div>
+      <div id="story-list" class="story-list"></div>
+    </aside>
+
+    <main class="board-panel">
+      <div class="board-head">
+        <div>
+          <div id="board-kicker" class="kicker">故事板</div>
+          <h2 id="board-title">先写一个故事，再把它拆成画面</h2>
+        </div>
+        <div class="board-meta">
+          <span id="scene-total">0 幕</span>
+          <span id="duration-total">0.0 秒</span>
+          <span id="image-total">0 / 0 张手绘</span>
+        </div>
+      </div>
+
+      <div class="board-actions">
+        <button id="btn-generate" class="primary" type="button">生成手绘图</button>
+        <button id="btn-sync" type="button">重新连接图片</button>
+        <button id="btn-preview" type="button">预览静帧</button>
+        <button id="btn-render" type="button">渲染手绘视频</button>
+        <span class="spacer"></span>
+        <a id="preview-link" class="ghost-link hidden" target="_blank">查看静帧 ↗</a>
+        <a id="video-link" class="ghost-link hidden" target="_blank">播放成片 ↗</a>
+      </div>
+
+      <div id="storyboard" class="storyboard">
+        <div class="empty-board">
+          <div class="empty-scrawl">✎</div>
+          <p>左边写下故事，点击「拆分为分镜」。</p>
+          <p>生成图片后，每一幕会在这里长出自己的画面。</p>
+        </div>
+      </div>
+
+      <section class="log-box">
+        <div class="log-head">
+          <span>运行日志</span>
+          <span class="spacer"></span>
+          <button id="btn-clear-log" class="link-button" type="button">清空</button>
+        </div>
+        <pre id="log"></pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/story/static/story.js"></script>
+</body>
+</html>

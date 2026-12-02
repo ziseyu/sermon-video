@@ -61,6 +61,20 @@ header h1 {
 
 .spacer { flex: 1; }
 
+header .story-link {
+  color: var(--gold);
+  text-decoration: none;
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+header .story-link:hover {
+  background: var(--panel-2);
+}
+
 /* ---------------- 主体 ---------------- */
 
 main { flex: 1; min-height: 0; position: relative; }
