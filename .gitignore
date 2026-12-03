@@ -34,3 +34,6 @@ public/assets/yike/**
 
 features/yikedrive/session.json
 features/yikedrive/cache/**
+
+# OpenList（123 云盘引擎）：二进制和本机账号数据都不进仓库
+tools/openlist/

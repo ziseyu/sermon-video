@@ -15,6 +15,7 @@ sermon-studio 素材工作台 —— 本地服务。
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import json
 import os
@@ -461,6 +462,66 @@ def start_yikedrive() -> dict:
         return info
     except Exception as exc:  # noqa: BLE001
         return {"started": False, "url": "", "reason": str(exc)}
+
+
+# ------------------------------------------------------- 123 云盘（OpenList）
+OPENLIST_DIR = ROOT / "tools" / "openlist"
+OPENLIST_PORT = int(os.environ.get("OPENLIST_PORT", "8788"))
+OPENLIST_INFO: dict = {}
+_OPENLIST_PROC = None
+
+
+def _port_open(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def start_openlist() -> dict:
+    """123 云盘用 OpenList 当引擎。它是独立 exe，这里顺手拉到本机 8788。"""
+    global _OPENLIST_PROC
+    url = f"http://127.0.0.1:{OPENLIST_PORT}"
+    exe = OPENLIST_DIR / "openlist.exe"
+    if _port_open(OPENLIST_PORT):
+        return {"started": True, "url": url, "reason": "already running"}
+    if not exe.exists():
+        return {"started": False, "url": "", "reason": "缺少 tools/openlist/openlist.exe"}
+    try:
+        (ROOT / "out").mkdir(exist_ok=True)
+        log = open(ROOT / "out" / "openlist.log", "ab")
+        flags = 0
+        if os.name == "nt":
+            flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        _OPENLIST_PROC = subprocess.Popen(
+            [str(exe), "server", "--data", str(OPENLIST_DIR / "data"), "--force-bin-dir"],
+            cwd=str(OPENLIST_DIR),
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=flags,
+        )
+        for _ in range(40):
+            if _port_open(OPENLIST_PORT):
+                return {"started": True, "url": url, "reason": ""}
+            if _OPENLIST_PROC.poll() is not None:
+                return {"started": False, "url": "", "reason": "启动失败，看 out/openlist.log"}
+            time.sleep(0.25)
+        return {"started": False, "url": url, "reason": "启动超时"}
+    except Exception as exc:  # noqa: BLE001
+        return {"started": False, "url": "", "reason": str(exc)}
+
+
+def _stop_openlist() -> None:
+    if _OPENLIST_PROC and _OPENLIST_PROC.poll() is None:
+        try:
+            _OPENLIST_PROC.terminate()
+            _OPENLIST_PROC.wait(3)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+atexit.register(_stop_openlist)
 
 
 # ------------------------------------------------------------------ 任务
@@ -1529,6 +1590,7 @@ def main() -> None:
             pass
 
     YIKE_INFO.update(start_yikedrive())
+    OPENLIST_INFO.update(start_openlist())
 
     port = free_port()
     url = f"http://127.0.0.1:{port}/"
@@ -1539,6 +1601,11 @@ def main() -> None:
         print(f"  一刻相册网盘（{state}）：{YIKE_INFO['url']}")
     elif YIKE_INFO.get("reason"):
         print(f"  一刻相册网盘未启动：{YIKE_INFO['reason']}")
+    if OPENLIST_INFO.get("url"):
+        state = "已启动" if OPENLIST_INFO.get("started") else "已在运行"
+        print(f"  123 云盘（{state}）：{OPENLIST_INFO['url']}")
+    elif OPENLIST_INFO.get("reason"):
+        print(f"  123 云盘未启动：{OPENLIST_INFO['reason']}")
     print("  关闭这个窗口即可停止。\n")
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

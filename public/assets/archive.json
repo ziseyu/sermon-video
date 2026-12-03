@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-03 07:54:38",
+ "generated_at": "2026-12-03 15:44:38",
  "note": "按文件 MD5 存档的素材索引；AI 可读 json，人看 ARCHIVE.md。",
- "count": 42,
+ "count": 43,
  "items": [
   {
    "file": "ai_000.png",
@@ -387,7 +387,7 @@
      "size": 4735217,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 07:04:46",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -421,7 +421,7 @@
      "size": 4126030,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 07:03:38",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -476,7 +476,7 @@
      "size": 6234632,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 07:03:05",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -510,10 +510,44 @@
      "size": 4259194,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 07:04:05",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
+    }
+   }
+  },
+  {
+   "file": "animal__39009.mp4",
+   "rel": "assets/pixabay/1080/animal__39009.mp4",
+   "kind": "video",
+   "provider": "pixabay",
+   "source": "Pixabay",
+   "id": 39009,
+   "title": "cat, sleep, pet, animal, cozyness, white cat, domestic cat",
+   "tags": "cat, sleep, pet, animal, cozyness, white cat, domestic cat",
+   "query": "animal",
+   "author": "yeracastelan",
+   "page": "https://pixabay.com/videos/id-39009/",
+   "license": "Pixabay Content License",
+   "width": 1920,
+   "height": 1080,
+   "duration": 11,
+   "size": 3193584,
+   "md5": "e46e35ad5188db6d089ecaf1c61b71e5",
+   "present": false,
+   "archived_at": "2026-12-03 15:42:08",
+   "clouds": {
+    "yike": {
+     "fsid": "212854385440407",
+     "name": "animal__39009.mp4",
+     "size": 3193584,
+     "mtime": 1796283812,
+     "present": true,
+     "seen_at": "2026-12-03 15:43:46",
+     "album": "3853457902788609089",
+     "tid": "31796283786109638",
+     "uploaded_at": "2026-12-03 15:43:32"
     }
    }
   },
@@ -649,7 +683,7 @@
      "size": 32455042,
      "mtime": 1796247577,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 05:40:17"
     }
    }
@@ -744,7 +778,7 @@
      "size": 53567939,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 06:08:35",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -862,7 +896,7 @@
      "size": 12027808,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 06:45:24",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -896,7 +930,7 @@
      "size": 2148306,
      "mtime": 1796253390,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 06:55:35",
      "album": "3215296144769706017",
      "tid": "31796245213592466"
@@ -993,7 +1027,7 @@
      "size": 6897907,
      "mtime": 1796117889,
      "present": true,
-     "seen_at": "2026-12-03 07:54:38",
+     "seen_at": "2026-12-03 15:43:46",
      "uploaded_at": "2026-12-03 04:57:25"
     }
    }

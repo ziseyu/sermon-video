@@ -10,6 +10,7 @@
 - [x] Pixabay / Coverr / Pexels 三素材源下载器（Pexels 无需 key）
 - [x] 素材署名清单 + MD5 来源登记（网盘来回改名也能认出来源）
 - [x] 一刻相册网盘（个人云盘浏览/下载，随工作台在 8777 端拉起）
+- [x] 123 云盘（OpenList 引擎，随工作台在 8788 端拉起）
 - [ ] 配音（用户已有代码，待接入）
 - [ ] Kaggle FLUX/SDXL 补图
 - [ ] 竖屏 9:16
@@ -97,6 +98,22 @@ python tools/archive.py --find candle   # 按关键词 / 标签 / 标题 / 作�
   只同步档案」后再更新。
 - 云盘列表有几千个文件时，首次「刷新云盘」要重新读取目录，可能要几分钟；
   平时打开「④ 云盘」用的是本地缓存，很快。
+
+### 123 云盘（OpenList）
+
+123 个人盘没有公开 API，工作台用 [OpenList](https://github.com/OpenListTeam/OpenList) 当引擎：
+`tools/openlist/openlist.exe` 随工作台自动启动在 **8788** 端口，右上角「☁ 123云盘」进入。
+
+1. 首次打开用 `admin / Xgz1426357211` 登录（只监听本机，密码可用
+   `openlist.exe admin set 新密码` 改）。
+2. 「管理 → 存储 → 添加」：驱动选 **123Pan**，挂载路径填 `/123`，
+   用户名填 123 账号的邮箱/手机号，密码填网页登录密码，保存。
+3. 回首页即可浏览/上传/下载/删除；同一份内容也能从 OpenList 的 WebDAV（`/dav`）访问。
+
+- 二进制、数据库、账号密码都在 `tools/openlist/`，已 gitignore；**`data/data.db` 里有 123 密码，
+  别外传、别提交**。
+- 这层走的是 123 网页端接口，不是官方开放平台，偶尔可能遇到风控或接口改版；重要素材保留独立备份。
+- 单独启动：`tools/openlist/openlist.exe server --data tools/openlist/data --force-bin-dir`。
 
 ## 命令行入口 studio.py（界面背后就是它）
 
