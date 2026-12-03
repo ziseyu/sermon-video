@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -1141,6 +1142,14 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
 
     def _file(self, path: Path, download_name: str | None = None) -> None:
+        """按 Range 分块发送。素材库几十个视频，整文件读进内存会把页面拖死。"""
+        try:
+            self._send_file(path, download_name)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # 卡片封面截完就断连是常态，别往日志里刷 traceback
+            pass
+
+    def _send_file(self, path: Path, download_name: str | None = None) -> None:
         if not path.exists() or not path.is_file():
             return self._json({"error": "not found"}, 404)
         ctype = {
@@ -1152,17 +1161,50 @@ class Handler(BaseHTTPRequestHandler):
             ".mp4": "video/mp4", ".json": "application/json; charset=utf-8",
             ".log": "text/plain; charset=utf-8",
         }.get(path.suffix, "application/octet-stream")
-        data = path.read_bytes()
-        self.send_response(200)
+        size = path.stat().st_size
+        start, end, status = 0, size - 1, 200
+        header = self.headers.get("Range") or ""
+        match = re.match(r"bytes=(\d*)-(\d*)", header.strip())
+        if match:
+            first, last = match.group(1), match.group(2)
+            if first:
+                start = int(first)
+                if last:
+                    end = min(int(last), size - 1)
+            elif last:
+                start = max(0, size - int(last))
+            if start >= size or start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            status = 206
+        length = max(0, end - start + 1)
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        cache = "no-store" if path.suffix in (".html", ".js", ".css", ".json") else "private, max-age=3600"
+        self.send_header("Cache-Control", cache)
         if download_name:
             self.send_header(
                 "Content-Disposition", f'attachment; filename="{download_name}"'
             )
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            with path.open("rb") as fh:
+                fh.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = fh.read(min(256 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     # ---------- GET
 

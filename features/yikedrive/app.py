@@ -706,7 +706,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, **cache_info()})
             self.send_error(404)
         except Exception as error:
-            self.send_error_json(error, 500)
+            try:
+                self.send_error_json(error, 500)
+            except OSError:
+                pass
 
     def do_POST(self):
         parsed = urlparse(self.path)
@@ -751,7 +754,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "id": job_id})
             self.send_error(404)
         except Exception as error:
-            self.send_error_json(error, 500)
+            try:
+                self.send_error_json(error, 500)
+            except OSError:
+                pass
 
     def receive_file(self, length):
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
@@ -795,7 +801,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "max-age=604800")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
             return
         upstream = None
         for attempt in range(2):
@@ -810,7 +819,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(503)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
-            self.wfile.write(b"thumbnail pending")
+            try:
+                self.wfile.write(b"thumbnail pending")
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
             return
         body = upstream.content
         content_type = upstream.headers.get("Content-Type", "image/jpeg")
@@ -827,7 +839,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "max-age=604800")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
     def stream_download(self, fsid, name):
         if not fsid:
@@ -844,9 +859,12 @@ class Handler(BaseHTTPRequestHandler):
         if name:
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(name))
         self.end_headers()
-        for block in upstream.iter_content(1024 * 1024):
-            if block:
-                self.wfile.write(block)
+        try:
+            for block in upstream.iter_content(1024 * 1024):
+                if block:
+                    self.wfile.write(block)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
     def stream_media(self, fsid):
         if not fsid:

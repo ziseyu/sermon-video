@@ -24,6 +24,23 @@ const PROVIDER_NAMES = {
   ai: 'AI 生成', yike: '一刻相册回传', unknown: '来源未知',
 };
 const providerName = (p) => PROVIDER_NAMES[p] || p || '素材源';
+
+// 素材库有几十个视频，一次性 preload=metadata 会把连接占满、页面一直在转圈。
+// 只给滚到跟前的卡片挂 src，其余等用户滑过去再加载。
+const thumbLoader = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const v = entry.target;
+        thumbLoader.unobserve(v);
+        if (typeof v._load === 'function') v._load();
+        else if (!v.src && v.dataset.src) {
+          v.src = v.dataset.src;
+          v.load();
+        }
+      }
+    }, { rootMargin: '200px' })
+  : null;
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -392,11 +409,96 @@ function renderLibrary(sel, videos, images) {
     if (it.kind === 'video') {
       media = document.createElement('video');
       media.className = 'thumb';
-      media.src = it.url;
       media.muted = true;
+      media.playsInline = true;
       media.preload = 'metadata';
-      media.onmouseenter = () => media.play().catch(() => {});
-      media.onmouseleave = () => { media.pause(); media.currentTime = 0; };
+      let poster = null;
+      let hovering = false;
+      let detached = false;
+      let frozen = false;
+
+      const newPoster = () => {
+        if (poster) return poster;
+        poster = document.createElement('canvas');
+        poster.className = 'thumb';
+        poster.width = 640;
+        poster.height = 360;
+        card.insertBefore(poster, media);
+        return poster;
+      };
+      const drawPlaceholder = () => {
+        const canvas = newPoster();
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#111823';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#8b93a3';
+        ctx.font = '28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('▶ 视频', canvas.width / 2, canvas.height / 2 + 10);
+      };
+      const freeze = () => {
+        if (!media.videoWidth) { if (!frozen) drawPlaceholder(); return; }
+        const canvas = newPoster();
+        canvas.height = Math.round(canvas.width * media.videoHeight / media.videoWidth);
+        try {
+          canvas.getContext('2d').drawImage(media, 0, 0, canvas.width, canvas.height);
+          frozen = true;
+        } catch (e) { /* 画不出就留着上一帧 */ }
+      };
+      const detach = () => {
+        if (detached) return;
+        detached = true;
+        media.removeAttribute('src');
+        media.load();
+        media.style.display = 'none';
+      };
+      const start = () => {
+        if (media.src) return;
+        detached = false;
+        media.style.display = 'block';
+        media.src = it.url;
+        media.load();
+      };
+      media.onloadeddata = () => {
+        // 有首帧就够了。不掐掉的话 Chrome 会顺着 206 把整段 30MB 全下完，
+        // 几十张卡一起下就会把 6 条连接占死，页面看起来永远在加载。
+        clearTimeout(fallback);
+        if (hovering) return;
+        const draw = () => { freeze(); detach(); };
+        // 不少素材第一帧就是全黑（淡入），往后跳 1 秒再截封面。
+        const at = Math.min(1, (media.duration || 2) / 3);
+        if (at > 0.05 && media.currentTime < at - 0.05) {
+          media.onseeked = draw;
+          media.currentTime = at;
+          setTimeout(() => { if (!frozen) draw(); }, 2500);
+          return;
+        }
+        draw();
+      };
+      media.onerror = () => {
+        if (!media.getAttribute('src')) return;
+        if (!hovering) { drawPlaceholder(); detach(); }
+      };
+      const fallback = setTimeout(() => {
+        if (!frozen && !media.videoWidth && !hovering) { drawPlaceholder(); detach(); }
+      }, 6000);
+
+      card.addEventListener('mouseenter', () => {
+        hovering = true;
+        clearTimeout(fallback);
+        start();
+        media.play().catch(() => {});
+      });
+      card.addEventListener('mouseleave', () => {
+        hovering = false;
+        media.pause();
+        freeze();
+        try { media.currentTime = 0; } catch (e) {}
+        detach();
+      });
+      media._load = start;
+      if (thumbLoader) thumbLoader.observe(media);
+      else start();
     } else {
       media = el('img', 'thumb');
       media.src = it.url;
@@ -466,13 +568,23 @@ function renderLibrary(sel, videos, images) {
   }
 }
 
+// 相册列表要过一趟百度，慢的时候十几秒；两个下拉共用一次结果。
+let albumsCache = null;
+function albumsOnce() {
+  if (!albumsCache) {
+    albumsCache = api('/api/yike/albums')
+      .then((d) => d.albums || [])
+      .catch((e) => { albumsCache = null; throw e; });
+  }
+  return albumsCache;
+}
+
 async function fillAlbumSelect(selector, storageKey, onChange) {
   const sel = $(selector);
   if (!sel) return;
   const saved = localStorage.getItem(storageKey) || '';
   try {
-    const data = await api('/api/yike/albums');
-    const albums = data.albums || [];
+    const albums = await albumsOnce();
     sel.innerHTML = '<option value="">全部文件</option>';
     for (const album of albums) {
       const option = el('option', '', `${album.title}${album.count ? `（${album.count}）` : ''}`);
@@ -1188,7 +1300,7 @@ async function loadYike() {
 }
 
 (async function init() {
-  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions(), loadYikeAlbums(), loadCloudAlbums()]);
+  await Promise.all([loadLibrary(), loadSources(false), loadYike(), loadActions(), loadYikeAlbums()]);
   const h = (location.hash || '').replace('#', '');
   if (['materials', 'generate', 'compose', 'yike', 'jobs'].includes(h)) switchTab(h);
   $('#q').focus();
